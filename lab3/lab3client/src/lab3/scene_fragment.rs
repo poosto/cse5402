@@ -215,18 +215,21 @@ impl SceneFragment {
 
     // Helper function that takes A and not B
     // or, the Players in Self but not in Other based on the name field
-    fn players_not_in<'a>(
-        &'a self,
-        other: &'a [Player],
-    ) -> impl DoubleEndedIterator<Item = &'a Player> {
+    fn players_not_in(&self, other: &[Arc<Mutex<Player>>]) -> Result<Vec<String>, u8> {
         let other = other
             .iter()
-            .map(|player| &player.name)
-            .collect::<HashSet<_>>();
+            .map(|player| player.lock_checked().map(|guard| guard.name.clone()))
+            .collect::<Result<HashSet<_>, _>>()?;
 
         self.players
             .iter()
-            .filter(move |&player| !other.contains(&player.name))
+            .map(|player| player.lock_checked())
+            .filter_map(|player| match player {
+                Ok(player) if other.contains(&player.name) => None,
+                Ok(player) => Some(Ok(player.name.to_string())),
+                Err(e) => Some(Err(e)),
+            })
+            .collect::<Result<Vec<_>, _>>() // Flip iterator of Results to a Result of Vec
     }
 
     // Reusable across enter and enter_all
