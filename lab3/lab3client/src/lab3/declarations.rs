@@ -8,6 +8,8 @@ use std::io::BufRead;
 use std::io::BufReader;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
 
 pub const MIN_COMMAND_LINE_ARGS: usize = 2;
 pub const MAX_COMMAND_LINE_ARGS: usize = 3;
@@ -94,6 +96,21 @@ macro_rules! write_message {
 // Let other modules use write_error! and write_message! through a normal use statement.
 pub(crate) use write_error;
 pub(crate) use write_message;
+
+// Adds lock_checked to Mutex, so every caller handles a failed lock the same way.
+// Arc<Mutex<T>> gets it too, because a method call on an Arc reaches the Mutex inside.
+pub trait LockChecked<T> {
+    // Lock and return the guard, or return ERR_FAILED_TO_LOCK if the lock fails.
+    fn lock_checked(&self) -> Result<MutexGuard<'_, T>, u8>;
+}
+
+impl<T> LockChecked<T> for Mutex<T> {
+    // Lock the mutex and return its guard.
+    // If the mutex is poisoned, return ERR_FAILED_TO_LOCK instead.
+    fn lock_checked(&self) -> Result<MutexGuard<'_, T>, u8> {
+        self.lock().map_err(|_| ERR_FAILED_TO_LOCK)
+    }
+}
 
 // Given a file name, output to a vector of Strings where each String is a trimmed line in that file.
 // Return an error code if this operation fails, otherwise an empty Ok.

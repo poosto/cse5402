@@ -43,6 +43,16 @@ TODO: Step 2. The write_error! and write_message! macros.
         Player::speak printing the name and then the line) and why.
 
 TODO: Step 3. Play holds Arc<Mutex<SceneFragment>>.
+      - The LockChecked extension trait in declarations.rs adds lock_checked
+        to Mutex. It locks and turns a poisoned lock into error code 4, so
+        each call site is one line ending in ? instead of lock plus map_err.
+      - Explain why it is a trait: Rust cannot add a method to std's Mutex
+        directly. It works on Arc<Mutex<T>> too because of auto-deref.
+      - The spec says to match the lock result with ref or mut patterns.
+        lock_checked still returns a Result, so it can be matched. Most call
+        sites use ? because the error is just passed up.
+      - The compare function in step 4 must return Ordering::Equal when a
+        lock fails, so it uses plain lock instead of lock_checked.
 
 TODO: Step 4. SceneFragment holds Arc<Mutex<Player>>, and the custom compare
       function used with sort_by.

@@ -44,7 +44,7 @@ impl Play {
                 let fragment = Arc::new(Mutex::new(SceneFragment::new(&title)));
                 title.clear();
 
-                let mut fragment_guard = fragment.lock().map_err(|_| ERR_FAILED_TO_LOCK)?;
+                let mut fragment_guard = fragment.lock_checked()?;
 
                 match fragment_guard.prepare(config_line_text) {
                     Err(_) => return Err(ERR_FAILED_TO_GENERATE_SCRIPT),
@@ -134,13 +134,7 @@ impl Play {
                 )?;
                 Err(ERR_FAILED_TO_GENERATE_SCRIPT)
             }
-            Some(first)
-                if first
-                    .lock()
-                    .map_err(|_| ERR_FAILED_TO_LOCK)?
-                    .title
-                    .is_empty() =>
-            {
+            Some(first) if first.lock_checked()?.title.is_empty() => {
                 write_error!("ERROR: Script file {} must give a [scene] title before its first configuration file",
                     script_file
                 )?;
@@ -162,14 +156,13 @@ impl Play {
             .iter()
             .enumerate()
             .try_for_each(|(idx, fragment)| -> Result<(), u8> {
-                let mut fragment_guard = fragment.lock().map_err(|_| ERR_FAILED_TO_LOCK)?;
+                let mut fragment_guard = fragment.lock_checked()?;
 
                 if idx == FIRST_FRAGMENT_IDX {
                     fragment_guard.enter_all()?;
                 } else {
-                    let neighbor_guard = self.fragments[idx - NEIGHBOR_FRAGMENT_OFFSET]
-                        .lock()
-                        .map_err(|_| ERR_FAILED_TO_LOCK)?;
+                    let neighbor_guard =
+                        self.fragments[idx - NEIGHBOR_FRAGMENT_OFFSET].lock_checked()?;
                     fragment_guard.enter(&neighbor_guard)?;
                 }
 
@@ -178,9 +171,8 @@ impl Play {
                 if idx == self.fragments.len() - NEIGHBOR_FRAGMENT_OFFSET {
                     fragment_guard.exit_all()?;
                 } else {
-                    let neighbor_guard = self.fragments[idx + NEIGHBOR_FRAGMENT_OFFSET]
-                        .lock()
-                        .map_err(|_| ERR_FAILED_TO_LOCK)?;
+                    let neighbor_guard =
+                        self.fragments[idx + NEIGHBOR_FRAGMENT_OFFSET].lock_checked()?;
                     fragment_guard.exit(&neighbor_guard)?;
                 }
 
