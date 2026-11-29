@@ -60,6 +60,13 @@ TODO: Step 4. SceneFragment holds Arc<Mutex<Player>>, and the custom compare
         says. Player implements Ord, and its partial_cmp is just Some(cmp), so
         it never returns None. Using cmp skips a None case that cannot happen.
         If either lock fails, it still returns Ordering::Equal as the spec says.
+      - Play::recite and SceneFragment::recite now take &self, not &mut self.
+        Before, reciting changed each player's line index, so it needed &mut.
+        Now each player sits in a Mutex, and Mutex::lock only needs &self.
+        The guard it returns gives &mut access to the player. This is called
+        interior mutability. The Mutex checks at run time that only one
+        thread changes a player at a time, so the borrow checker no longer
+        has to check it with &mut. Only the guard variable needs to be mut.
 
 TODO: Steps 5 and 6. Running SceneFragment::prepare and Player::prepare on
       threads, joining them, and turning errors into panics.

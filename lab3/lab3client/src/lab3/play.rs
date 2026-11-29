@@ -156,7 +156,7 @@ impl Play {
             .iter()
             .enumerate()
             .try_for_each(|(idx, fragment)| -> Result<(), u8> {
-                let mut fragment_guard = fragment.lock_checked()?;
+                let fragment_guard = fragment.lock_checked()?;
 
                 if idx == FIRST_FRAGMENT_IDX {
                     fragment_guard.enter_all()?;
