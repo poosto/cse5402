@@ -17,9 +17,9 @@ const WHINGE_ARG: &str = "whinge";
 // a position that may not exist.
 const FALLBACK_PROGRAM_NAME: &str = "lab3client";
 
-// Print how to run the program.
-fn usage(program_name: &str) {
-    println!("usage: {} <script_file_name> [whinge]", program_name);
+// Print how to run the program. Return an error if the message cannot be written.
+fn usage(program_name: &str) -> Result<(), u8> {
+    write_message!("usage: {} <script_file_name> [whinge]", program_name)
 }
 
 // Check the command line arguments. Store the script file name, and turn on whinge mode
@@ -38,13 +38,13 @@ fn parse_args(script_file_name: &mut String) -> Result<(), u8> {
 
     // if too few or too many args
     if args.len() < MIN_COMMAND_LINE_ARGS || args.len() > MAX_COMMAND_LINE_ARGS {
-        usage(program_name);
+        usage(program_name)?;
         return Err(ERR_BADLY_FORMED_COMMAND_LINE);
     }
 
     // if the optional arg is provided and it is NOT "whinge"
     if args.len() == MAX_COMMAND_LINE_ARGS && args[ARGS_IDX_WHINGE_MODE] != WHINGE_ARG {
-        usage(program_name);
+        usage(program_name)?;
         return Err(ERR_BADLY_FORMED_COMMAND_LINE);
     }
 

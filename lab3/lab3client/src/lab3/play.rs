@@ -150,17 +150,17 @@ impl Play {
         // since the iterator borrows for its entire duration.
         for idx in FIRST_FRAGMENT_IDX..self.fragments.len() {
             if idx == FIRST_FRAGMENT_IDX {
-                self.fragments[idx].enter_all();
+                self.fragments[idx].enter_all()?;
             } else {
-                self.fragments[idx].enter(&self.fragments[idx - NEIGHBOR_FRAGMENT_OFFSET]);
+                self.fragments[idx].enter(&self.fragments[idx - NEIGHBOR_FRAGMENT_OFFSET])?;
             }
 
             self.fragments[idx].recite()?;
 
             if idx == self.fragments.len() - NEIGHBOR_FRAGMENT_OFFSET {
-                self.fragments[idx].exit_all();
+                self.fragments[idx].exit_all()?;
             } else {
-                self.fragments[idx].exit(&self.fragments[idx + NEIGHBOR_FRAGMENT_OFFSET]);
+                self.fragments[idx].exit(&self.fragments[idx + NEIGHBOR_FRAGMENT_OFFSET])?;
             }
         }
 

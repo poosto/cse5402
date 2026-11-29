@@ -7,6 +7,7 @@ use super::declarations::*;
 use super::player::Player;
 use std::cmp;
 use std::collections::HashSet;
+use std::io;
 use std::sync::atomic::Ordering;
 
 const LINE_IDX_CHARACTER_NAME: usize = 0;
@@ -195,7 +196,7 @@ impl SceneFragment {
                         }
                     }
 
-                    self.players[idx].speak(&mut most_recent_speaker);
+                    self.players[idx].speak(&mut most_recent_speaker)?;
                     // saturate so a line numbered usize::MAX cannot overflow
                     expected_line = line.saturating_add(NEIGHBOR_LINE_OFFSET);
                 }
@@ -221,62 +222,75 @@ impl SceneFragment {
 
     // Reusable across enter and enter_all
     // follows_fragment is true when an earlier fragment's output precedes this one
-    fn enter_with(&self, other: &[Player], follows_fragment: bool) {
+    // Return an error if any output cannot be written.
+    fn enter_with(&self, other: &[Player], follows_fragment: bool) -> Result<(), u8> {
         let has_title = !self.title.trim().is_empty();
         let mut entering = self.players_not_in(other).peekable();
+
+        // Hold one stdout lock for the title and all the entrances, so no other
+        // thread can print in the middle of them
+        let mut stdout_lock = io::stdout().lock();
 
         if has_title {
             // a blank line separates a new scene's title from the previous fragment's output,
             // but the first fragment's title starts the script, so nothing comes before it
             if follows_fragment {
-                println!();
+                write_message!(stdout_lock)?;
             }
 
-            println!("{}", self.title);
+            write_message!(stdout_lock, "{}", self.title)?;
 
             // a blank line separates the title from the entrances (as in hamlet_act_ii_scene_1.txt)
             // without entrances, speak's leading newline already separates it from the first line
             if entering.peek().is_some() {
-                println!();
+                write_message!(stdout_lock)?;
             }
         }
 
-        entering.for_each(|player| println!("[Enter {}.]", player.name));
+        entering.try_for_each(|player| write_message!(stdout_lock, "[Enter {}.]", player.name))
     }
 
     // Reusable across exit and exit_all
-    fn exit_with(&self, other: &[Player]) {
+    // Return an error if any output cannot be written.
+    fn exit_with(&self, other: &[Player]) -> Result<(), u8> {
         let mut exiting = self.players_not_in(other).rev().peekable();
+
+        // Hold one stdout lock for all the exits, so no other thread can print
+        // in the middle of them
+        let mut stdout_lock = io::stdout().lock();
 
         // a blank line separates the last spoken line from the exits, but only if anyone exits
         if exiting.peek().is_some() {
-            println!();
+            write_message!(stdout_lock)?;
         }
 
-        exiting.for_each(|player| println!("[Exit {}.]", player.name));
+        exiting.try_for_each(|player| write_message!(stdout_lock, "[Exit {}.]", player.name))
     }
 
     // Print the title, if there is one, and announce the players who were not in the
-    // previous fragment.
-    pub fn enter(&self, other: &Self) {
-        self.enter_with(&other.players, true);
+    // previous fragment. Return an error if any output cannot be written.
+    pub fn enter(&self, other: &Self) -> Result<(), u8> {
+        self.enter_with(&other.players, true)
     }
 
     // Used for the first fragment. Print the title and announce that every player enters.
-    pub fn enter_all(&self) {
+    // Return an error if any output cannot be written.
+    pub fn enter_all(&self) -> Result<(), u8> {
         // Everyone enters, so no shared players, thus the slice is empty
-        self.enter_with(&[], false);
+        self.enter_with(&[], false)
     }
 
     // Announce, in reverse order, the players who are not in the next fragment.
-    pub fn exit(&self, other: &Self) {
-        self.exit_with(&other.players);
+    // Return an error if any output cannot be written.
+    pub fn exit(&self, other: &Self) -> Result<(), u8> {
+        self.exit_with(&other.players)
     }
 
     // Used for the last fragment. Announce, in reverse order, that every player exits.
-    pub fn exit_all(&self) {
+    // Return an error if any output cannot be written.
+    pub fn exit_all(&self) -> Result<(), u8> {
         // Everyone exits, so no shared players, thus the slice is empty
-        self.exit_with(&[]);
+        self.exit_with(&[])
     }
 }
 

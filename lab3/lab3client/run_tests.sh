@@ -7,8 +7,10 @@
 # inputs in test_inputs/.  Each case checks the exit status, the "Error: N" line
 # the return wrapper prints, and what appears on standard output and standard
 # error separately, so whinge output must reach stderr and never stdout.  Some
-# cases also compare standard output against an expected output file.  Prints
-# PASS or FAIL for each case and exits non-zero if any case failed.
+# cases also compare standard output against an expected output file.  The
+# last group runs the program with stdout or stderr sent to a closed pipe, so
+# every write to that stream fails and must give error code 3.  Prints PASS or
+# FAIL for each case and exits non-zero if any case failed.
 #
 # Usage: sh run_tests.sh      (from the lab3client package directory)
 
@@ -97,6 +99,62 @@ check_output() {
         reason="expected exit status 0 but saw $STATUS"
     elif ! diff "$ROOT/$expected" "$TMP/out" > "$TMP/diff"; then
         reason="stdout differs from $expected: $(head -4 "$TMP/diff" | tr '\n' ' ')"
+    fi
+
+    record "$description" "$reason"
+}
+
+# run_closed <stream> <arguments...> - run the program in $DIR with <stream>
+# (stdout or stderr) sent to a pipe whose read end is already closed, so every
+# write to it fails.  The other stream is captured as usual.  Python makes the
+# pipe because the shell cannot do it reliably.  "| true" is a race, since the
+# pipe can hold the output before true exits.  ">&-" closes the stream, and Rust
+# quietly treats writes to a closed stdout or stderr as successes.
+run_closed() {
+    stream=$1
+    shift
+
+    (cd "$DIR" && python3 -c '
+import os, subprocess, sys
+stream, argv = sys.argv[1], sys.argv[2:]
+read_end, write_end = os.pipe()
+os.close(read_end)
+if stream == "stdout":
+    status = subprocess.call(argv, stdout=write_end)
+else:
+    status = subprocess.call(argv, stderr=write_end)
+sys.exit(status)
+' "$stream" "$BIN" "$@") > "$TMP/out" 2> "$TMP/err"
+    STATUS=$?
+}
+
+# check_closed <description> <closed stream> <expected status> <open stream pattern> <arguments...>
+#
+# Like check, but with one stream closed.  When stdout is closed, a non-zero
+# status must still be reported as "Error: N" on stderr.  When stderr is closed,
+# the pattern is checked against stdout instead.
+check_closed() {
+    description=$1
+    stream=$2
+    expected_status=$3
+    open_pattern=$4
+    shift 4
+
+    run_closed "$stream" "$@"
+    reason=""
+
+    if [ "$stream" = stdout ]; then
+        open_file=$TMP/err
+    else
+        open_file=$TMP/out
+    fi
+
+    if [ "$STATUS" -ne "$expected_status" ]; then
+        reason="expected exit status $expected_status but saw $STATUS"
+    elif [ "$stream" = stdout ] && [ "$STATUS" -ne 0 ] && ! grep -q "^Error: $STATUS\$" "$TMP/err"; then
+        reason="expected \"Error: $STATUS\" on stderr"
+    elif ! matches "$open_file" "$open_pattern"; then
+        reason="open stream did not satisfy \"$open_pattern\""
     fi
 
     record "$description" "$reason"
@@ -205,6 +263,21 @@ check "malformed-only configuration is quiet"  2 "!." "!WARNING" junk_config_scr
 check "missing part file"                       2 "!." "^ERROR: Failed to read part file no_such_part.txt" missing_part_script.txt
 check "part file is a directory"                2 "!." "^ERROR: Failed to read part file a_directory" dir_part_script.txt
 check "part file is not UTF-8"                  2 "!." "^ERROR: Failed to read part file binary.txt" binary_part_script.txt
+
+# Output that cannot be written: a failed write to stdout or stderr is error
+# code 3.  A run that never writes to the closed stream is not affected.
+DIR=$ROOT
+check_closed "closed stdout: recite fails"                stdout 3 "!WARNING" partial_hamlet_act_ii_script.txt
+check_closed "closed stdout: usage message fails"         stdout 3 "!usage"
+check_closed "closed stderr: quiet run still recites"     stderr 0 "^\[Exit King\.\]$" partial_hamlet_act_ii_script.txt
+check_closed "closed stderr: whinge fails"                stderr 3 -          partial_hamlet_act_ii_script.txt whinge
+
+DIR=$ROOT/test_inputs
+check_closed "closed stdout: error 2 run never writes stdout" stdout 2 "^ERROR: Failed to read script file" no_such_script.txt
+check_closed "closed stdout: whinge while preparing reaches stderr" stdout 3 "^WARNING: Ignoring extra tokens" extra_tokens_script.txt whinge
+check_closed "closed stderr: failed ERROR message wins over 2" stderr 3 "!." no_such_script.txt
+check_closed "closed stderr: whinge while preparing stops before recite" stderr 3 "!." extra_tokens_script.txt whinge
+check_closed "closed stderr: whinge while reciting stops recite" stderr 3 - gaps_script.txt whinge
 
 printf '\n%d passed, %d failed\n' "$PASSES" "$FAILURES"
 [ "$FAILURES" -eq 0 ]

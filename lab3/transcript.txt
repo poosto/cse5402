@@ -1,0 +1,2499 @@
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/Desktop/CLASS REPOS/CSE 5402/lab3
+
+
+❯ https://www.cse.wustl.edu/~cdgill/courses/cse5402/lab3/index.html do step 1   
+  make sure everything still works for lab 3. also fix these issues from lab 2  
+  in the new lab 3 dir:                                                         
+  Author: Preston Meek meek@wustl.edu                                           
+  Assignment: CSE 5402 Fall 2026 Lab 2                                          
+  Graded by: Daniel Palmer d.m.palmer@wustl.edu                                 
+  Score:  97 / 100                                                              
+  Comments:                                                                     
+                                                                                
+  Lab solution was submitted before the deadline.                               
+                                                                                
+  Good writeup!                                                                 
+                                                                                
+  Nicely structured and well commented code.                                    
+                                                                                
+  -3 Please avoid using hard coded numbers directly in your code, and           
+   instead please always use descriptively named consts (0 and 1 in             
+   play.rs, scene_fragment.rs, player.rs)                                       
+                                                                                
+  The code compiled with no errors or warnings and ran correctly in my tests.   
+  . follow existing folder structure in my CSE 5402 folder                      
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Fetch(https://www.cse.wustl.edu/~cdgill/courses/cse5402/lab3/index.html)
+  ⎿  Received 32.7KB (200 OK)
+
+  Read 1 file, ran 3 shell commands (ctrl+o to expand)
+
+⏺ Setting up lab3/lab3client now: copying the Lab 2 code and test files,
+  renaming lab2 to lab3, then fixing the magic numbers.
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402" && mkdir lab3 &&
+      cargo new lab3/lab3client --vcs none -q && cd lab3/lab3client && mkdir
+      src/lab3 && cp ../.…)
+  ⎿  Cargo.toml
+     fuzz_test.py
+     gen_output.sh
+     … +28 lines (ctrl+o to expand)
+  ⎿  Created lab3client/test_inputs/Servant.txt
+  ⎿  Created lab3client/test_inputs/a_directory/.keep
+  ⎿  Created lab3client/test_inputs/empty_script.txt
+  ⎿  Created CLAUDE.md +11
+       1 +# CSE 5402 Lab 2                                               
+       2 +                                                               
+       3 +- **Source of truth:** https://www.cse.wustl.edu/~cdgill/course
+         +s/cse5402/lab2/index.html. If anything here conflicts with it, 
+         +the spec wins. Course coding guidelines: https://www.cse.wustl.
+         +edu/~cdgill/courses/cse5402/Guidelines.html                    
+       4 +- **AI use policy:** `../CSE_5402_Generative_AI_Use_Policy.pdf`
+         +. Any AI help must be cited in the ReadMe (APA style: company, 
+         +date, chat title, [Generative AI chat], model, link or exported
+         + transcript in `ai_transcripts/` as an appendix).              
+       5 +- Must build with **no warnings** on Rust 1.71.0 (CEC Linux Lab
+         +, `module add rust-2023`). Don't use newer language or std feat
+         +ures.                                                          
+       6 +- Lab 1 input files are in `../lab1` for checking that the prog
+         +ram still runs as it did in Lab 1 while refactoring.           
+       7 +- Every `.rs` file needs a header comment explaining its purpos
+         +e, and every function needs a summary comment (Lab 1 lost point
+         +s for missing these).                                          
+       8 +- **Working style:** I write the majority of the code myself. D
+         +on't implement lab features unless I ask. Use AI for: answering
+         + questions, testing, cleanup/refactors I request, documentation
+         + (ReadMe, comments), and verifying that every spec requirement 
+         +is met.                                                        
+       9 +- **Testing should be exhaustive**, in the style of Lab 1 (`run
+         +_tests.sh` regression suite, `fuzz_test.py` randomized fuzzer, 
+         +`gen_output.sh` captured output, hand-made malformed/edge-case 
+         +input files). Check every spec requirement, including whinge ou
+         +tput going to stderr and distinct exit codes (`echo $?`).      
+      10 +- **Writing style (comments, ReadMe, any text I submit):** Keep
+         + the English very simple and easy to understand. No em dashes. 
+         +Avoid semicolons. Use short, plain sentences.                  
+      11 +- **All `TODO`s must be resolved before submission.** Check wit
+         +h `grep -rn TODO --exclude-dir=target .`                       
+  ⎿  Created lab3client/.gitignore +1
+      1 +/target                                                         
+  ⎿  … +86 files changed
+     lab3client/Cargo.toml
+     lab3client/Guildenstern_hamlet_ii_2a.txt
+     lab3client/King_hamlet_ii_2a.txt
+     +83 more
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client" &&
+      sed -i '' '/^# See more keys/d' Cargo.toml && sed -i '' -e
+      '/^$/N;/^\n\[dependencies\]/s…)
+  ⎿  [package]
+     name = "lab3client"
+     version = "0.1.0"
+     … +16 lines (ctrl+o to expand)
+  ⎿  Updated CLAUDE.md +2 -2
+      1 -# CSE 5402 Lab 2                                                
+      1 +# CSE 5402 Lab 3                                                
+      2 
+      3 -- **Source of truth:** https://www.cse.wustl.edu/~cdgill/courses
+        -/cse5402/lab2/index.html. If anything here conflicts with it, th
+        -e spec wins. Course coding guidelines: https://www.cse.wustl.edu
+        -/~cdgill/courses/cse5402/Guidelines.html                        
+      3 +- **Source of truth:** https://www.cse.wustl.edu/~cdgill/courses
+        +/cse5402/lab3/index.html. If anything here conflicts with it, th
+        +e spec wins. Course coding guidelines: https://www.cse.wustl.edu
+        +/~cdgill/courses/cse5402/Guidelines.html                        
+      4  - **AI use policy:** `../CSE_5402_Generative_AI_Use_Policy.pdf`.
+          Any AI help must be cited in the ReadMe (APA style: company, da
+         te, chat title, [Generative AI chat], model, link or exported tr
+         anscript in `ai_transcripts/` as an appendix).
+      5  - Must build with **no warnings** on Rust 1.71.0 (CEC Linux Lab,
+          `module add rust-2023`). Don't use newer language or std featur
+         es.
+      6  - Lab 1 input files are in `../lab1` for checking that the progr
+         am still runs as it did in Lab 1 while refactoring.
+  ⎿  Updated lab3client/Cargo.toml -1
+      3  version = "0.1.0"
+      4  edition = "2021"
+      5 
+      6 -# See more keys and their definitions at https://doc.rust-lang.o
+        -rg/cargo/reference/manifest.html                                
+      6 
+      7  [dependencies]
+  ⎿  Updated lab3client/fuzz_test.py +5 -5
+      1  #!/usr/bin/env python3
+      2 -"""Randomized fuzzer for CSE 5402 Lab 2.                        
+      2 +"""Randomized fuzzer for CSE 5402 Lab 3.                        
+      3 
+      4  Generates random script files, scene fragment configuration file
+         s, and part
+      5  files (including malformed, adversarial, and pathological conten
+         t), runs the
+     ...
+      23  Before the random cases, the model is also checked against the
+          provided Hamlet
+      24  script and the hand-made inputs in test_inputs/, so a model bug
+           shows up there.
+      25 
+      26 -Usage: python3 fuzz_test.py <path to lab2 binary> [iterations] 
+         -[seed]                                                         
+      26 +Usage: python3 fuzz_test.py <path to lab3client binary> [iterat
+         +ions] [seed]                                                   
+      27  """
+      28 
+      29  import os, random, re, shutil, subprocess, sys, tempfile
+      30 
+      31 -LAB2 = os.path.abspath(sys.argv[1])                            
+      31 +LAB3 = os.path.abspath(sys.argv[1])                            
+      32  ITERATIONS = int(sys.argv[2]) if len(sys.argv) > 2 else 2000
+      33  SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 5402
+      34 
+     ...
+      220  # ------------------------------------------------------------
+           ---------------
+      221 
+      222  def run(workdir, script_file, whinge):
+      223 -    argv = [LAB2, script_file] + (["whinge"] if whinge else []
+          -)                                                             
+      223 +    argv = [LAB3, script_file] + (["whinge"] if whinge else []
+          +)                                                             
+      224      # stdout/stderr=PIPE rather than capture_output=True, whic
+           h needs Python 3.7
+      225      # (some CEC machines have 3.6)
+      226      return subprocess.run(argv, cwd=workdir, stdout=subprocess
+           .PIPE,
+     ...
+      416 
+      417      rng = random.Random(SEED)
+      418      for done in range(1, ITERATIONS + 1):
+      419 -        workdir = tempfile.mkdtemp(prefix="lab2fuzz")         
+      419 +        workdir = tempfile.mkdtemp(prefix="lab3fuzz")         
+      420          case_rng = random.Random(rng.randrange(2**63))
+      421          script = gen_case(case_rng, workdir)
+      422          problem = check(workdir, script, case_rng.random() < 0
+           .5)
+  ⎿  Updated lab3client/gen_output.sh +5 -5
+      1  #!/bin/sh
+      2  #
+      3 -# gen_output.sh - regenerate test_output.txt for CSE 5402 Lab 2.
+      3 +# gen_output.sh - regenerate test_output.txt for CSE 5402 Lab 3.
+      4  #
+      5  # Builds the program, then runs it over a representative set of 
+         inputs and
+      6  # captures everything into test_output.txt: the provided Hamlet 
+         script (with
+     ...
+      14  # Run this on a CEC Linux Lab machine (after "module add rust-2
+          023") so the
+      15  # captured output reflects the 1.71.0 toolchain the solution is
+           graded with.
+      16  #
+      17 -# Usage: sh gen_output.sh      (from the lab2 package directory
+         -)                                                              
+      17 +# Usage: sh gen_output.sh      (from the lab3client package dir
+         +ectory)                                                        
+      18 
+      19  OUTPUT=test_output.txt
+      20 
+     ...
+      51 
+      52  {
+      53      printf '===================================================
+          =============\n'
+      54 -    printf 'CSE 5402 Fall 2025 Lab 2 - captured output from a t
+         -est run\n'                                                     
+      54 +    printf 'CSE 5402 Fall 2026 Lab 3 - captured output from a t
+         +est run\n'                                                     
+      55      printf '===================================================
+          =============\n'
+      56 
+      57      emit 'cargo run -q partial_hamlet_act_ii_script.txt' \
+     ...
+       99      emit 'sh run_tests.sh' \
+      100           sh run_tests.sh
+      101 
+      102 -    emit 'python3 fuzz_test.py target/debug/lab2 2000' \      
+      103 -         python3 fuzz_test.py target/debug/lab2 2000          
+      102 +    emit 'python3 fuzz_test.py target/debug/lab3client 2000' \
+      103 +         python3 fuzz_test.py target/debug/lab3client 2000    
+      104  } > "$OUTPUT"
+      105 
+      106  printf 'wrote %s (%d lines)\n' "$OUTPUT" "$(wc -l < "$OUTPUT")
+           "
+  ⎿  Updated lab3client/run_tests.sh +3 -3
+      1  #!/bin/sh
+      2  #
+      3 -# run_tests.sh - regression tests for CSE 5402 Lab 2.           
+      3 +# run_tests.sh - regression tests for CSE 5402 Lab 3.           
+      4  #
+      5  # Builds the program (failing if the build prints any warning), 
+         runs the unit
+      6  # tests, then runs the program over the provided Hamlet script a
+         nd the hand-made
+     ...
+      10  # cases also compare standard output against an expected output
+           file.  Prints
+      11  # PASS or FAIL for each case and exits non-zero if any case fai
+          led.
+      12  #
+      13 -# Usage: sh run_tests.sh      (from the lab2 package directory)
+      13 +# Usage: sh run_tests.sh      (from the lab3client package dire
+         +ctory)                                                         
+      14 
+      15  ROOT=$(pwd)
+      16 -BIN=$ROOT/target/debug/lab2                                    
+      16 +BIN=$ROOT/target/debug/lab3client                              
+      17  SAMPLE=$ROOT/hamlet_act_ii_scene_1.txt
+      18  PASSES=0
+      19  FAILURES=0
+  ⎿  … +7 files changed
+     lab3client/src/lab3/declarations.rs
+     lab3client/src/lab3/mod.rs
+     lab3client/src/lab3/play.rs
+     +4 more
+
+⏺ Now fixing Cargo.toml and updating CLAUDE.md for the Lab 3 layout and the
+  grading feedback.
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3" && printf
+      '[package]\nname = "lab3client"\nversion = "0.1.0"\nedition =
+      "2021"\n\n[dependencies]\n' >…)
+  ⎿  6:- **Layout:** `lab3client/` (the Lab 2 program, moved into `src/lab3
+     /`), plus `lab3server/` and `lab3testclient/` later. Lab 2 is in `../.
+     ./lab2` for checking that the client still runs as it did at the end o
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated CLAUDE.md +2 -1
+       3  - **Source of truth:** https://www.cse.wustl.edu/~cdgill/course
+          s/cse5402/lab3/index.html. If anything here conflicts with it,
+          the spec wins. Course coding guidelines: https://www.cse.wustl.
+          edu/~cdgill/courses/cse5402/Guidelines.html
+       4  - **AI use policy:** `../CSE_5402_Generative_AI_Use_Policy.pdf`
+          . Any AI help must be cited in the ReadMe (APA style: company,
+          date, chat title, [Generative AI chat], model, link or exported
+           transcript in `ai_transcripts/` as an appendix).
+       5  - Must build with **no warnings** on Rust 1.71.0 (CEC Linux Lab
+          , `module add rust-2023`). Don't use newer language or std feat
+          ures.
+       6 -- Lab 1 input files are in `../lab1` for checking that the prog
+         -ram still runs as it did in Lab 1 while refactoring.           
+       6 +- **Layout:** `lab3client/` (the Lab 2 program, moved into `src
+         +/lab3/`), plus `lab3server/` and `lab3testclient/` later. Lab 2
+         + is in `../../lab2` for checking that the client still runs as 
+         +it did at the end of Lab 2.                                    
+       7  - Every `.rs` file needs a header comment explaining its purpos
+          e, and every function needs a summary comment (Lab 1 lost point
+          s for missing these).
+       8 +- **No hard coded numbers** in code, not even 0 and 1. Use desc
+         +riptively named consts (Lab 2 lost 3 points for 0 and 1 in play
+         +.rs, scene_fragment.rs, player.rs).                            
+       9  - **Working style:** I write the majority of the code myself. D
+          on't implement lab features unless I ask. Use AI for: answering
+           questions, testing, cleanup/refactors I request, documentation
+           (ReadMe, comments), and verifying that every spec requirement
+          is met.
+      10  - **Testing should be exhaustive**, in the style of Lab 1 (`run
+          _tests.sh` regression suite, `fuzz_test.py` randomized fuzzer,
+          `gen_output.sh` captured output, hand-made malformed/edge-case
+          input files). Check every spec requirement, including whinge ou
+          tput going to stderr and distinct exit codes (`echo $?`).
+      11  - **Writing style (comments, ReadMe, any text I submit):** Keep
+           the English very simple and easy to understand. No em dashes.
+          Avoid semicolons. Use short, plain sentences.
+  ⎿  Updated lab3client/Cargo.toml -1
+      3  version = "0.1.0"
+      4  edition = "2021"
+      5 
+      6 -                                                                
+      6  [dependencies]
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3" && sed -i ''
+      's#Lab 2 is in `../../lab2`#Lab 2 is in `../lab2`#' CLAUDE.md && grep -nE
+      '\b[0-9]+\b' la…)
+  ⎿  lab3client/src/lab3/play.rs:144:        for idx in 0..self.fragments.l
+     en() {
+     lab3client/src/lab3/play.rs:145:            if idx == 0 {
+     … +23 lines (ctrl+o to expand)
+  ⎿  Updated CLAUDE.md +1 -1
+      3  - **Source of truth:** https://www.cse.wustl.edu/~cdgill/courses
+         /cse5402/lab3/index.html. If anything here conflicts with it, th
+         e spec wins. Course coding guidelines: https://www.cse.wustl.edu
+         /~cdgill/courses/cse5402/Guidelines.html
+      4  - **AI use policy:** `../CSE_5402_Generative_AI_Use_Policy.pdf`.
+          Any AI help must be cited in the ReadMe (APA style: company, da
+         te, chat title, [Generative AI chat], model, link or exported tr
+         anscript in `ai_transcripts/` as an appendix).
+      5  - Must build with **no warnings** on Rust 1.71.0 (CEC Linux Lab,
+          `module add rust-2023`). Don't use newer language or std featur
+         es.
+      6 -- **Layout:** `lab3client/` (the Lab 2 program, moved into `src/
+        -lab3/`), plus `lab3server/` and `lab3testclient/` later. Lab 2 i
+        -s in `../../lab2` for checking that the client still runs as it 
+        -did at the end of Lab 2.                                        
+      6 +- **Layout:** `lab3client/` (the Lab 2 program, moved into `src/
+        +lab3/`), plus `lab3server/` and `lab3testclient/` later. Lab 2 i
+        +s in `../lab2` for checking that the client still runs as it did
+        + at the end of Lab 2.                                           
+      7  - Every `.rs` file needs a header comment explaining its purpose
+         , and every function needs a summary comment (Lab 1 lost points
+         for missing these).
+      8  - **No hard coded numbers** in code, not even 0 and 1. Use descr
+         iptively named consts (Lab 2 lost 3 points for 0 and 1 in play.r
+         s, scene_fragment.rs, player.rs).
+      9  - **Working style:** I write the majority of the code myself. Do
+         n't implement lab features unless I ask. Use AI for: answering q
+         uestions, testing, cleanup/refactors I request, documentation (R
+         eadMe, comments), and verifying that every spec requirement is m
+         et.
+
+⏺ Now replacing the hard coded 0s and 1s with named consts.
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE
+      5402/lab3/lab3client/src/lab3" && python3 - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿     Compiling lab3client v0.1.0 (/Users/prestonmeek/Desktop/CLASS REPOS
+     /CSE 5402/lab3/lab3client)
+         Finished dev [unoptimized + debuginfo] target(s) in 1.21s
+     … +6 lines (ctrl+o to expand)
+  ⎿  Created lab3client/Cargo.lock +7
+      1 +# This file is automatically @generated by Cargo.               
+      2 +# It is not intended for manual editing.                        
+      3 +version = 3                                                     
+      4 +                                                                
+      5 +[[package]]                                                     
+      6 +name = "lab3client"                                             
+      7 +version = "0.1.0"                                               
+  ⎿  Updated lab3client/src/lab3/play.rs +11 -5
+       7  use super::scene_fragment::SceneFragment;
+       8  use std::sync::atomic::Ordering;
+       9 
+      10 +// Index of the first scene fragment in the play               
+      11 +const FIRST_FRAGMENT_IDX: usize = 0;                           
+      12 +                                                               
+      13 +// Distance between a fragment and the one just before or after
+         + it                                                            
+      14 +const NEIGHBOR_FRAGMENT_OFFSET: usize = 1;                     
+      15 +                                                               
+      16  type ScriptConfig = Vec<(bool, String)>;
+      17  type Fragments = Vec<SceneFragment>;
+      18 
+     ...
+      147      pub fn recite(&mut self) {
+      148          // Can't cleanly do a for_each because a &self.fragmen
+           ts[i - 1] is another borrow,
+      149          // since the iterator borrows for its entire duration.
+      144 -        for idx in 0..self.fragments.len() {                  
+      145 -            if idx == 0 {                                     
+      150 +        for idx in FIRST_FRAGMENT_IDX..self.fragments.len() { 
+      151 +            if idx == FIRST_FRAGMENT_IDX {                    
+      152                  self.fragments[idx].enter_all();
+      153              } else {
+      148 -                self.fragments[idx].enter(&self.fragments[idx 
+          -- 1]);                                                        
+      154 +                self.fragments[idx].enter(&self.fragments[idx 
+          +- NEIGHBOR_FRAGMENT_OFFSET]);                                 
+      155              }
+      156 
+      157              self.fragments[idx].recite();
+      158 
+      153 -            if idx == self.fragments.len() - 1 {              
+      159 +            if idx == self.fragments.len() - NEIGHBOR_FRAGMENT
+          +_OFFSET {                                                     
+      160                  self.fragments[idx].exit_all();
+      161              } else {
+      156 -                self.fragments[idx].exit(&self.fragments[idx +
+          - 1]);                                                         
+      162 +                self.fragments[idx].exit(&self.fragments[idx +
+          + NEIGHBOR_FRAGMENT_OFFSET]);                                  
+      163              }
+      164          }
+      165      }
+  ⎿  Updated lab3client/src/lab3/player.rs +8 -2
+       7  use std::cmp;
+       8  use std::sync::atomic;
+       9 
+      10 +// Index of the first line a player speaks                     
+      11 +const FIRST_LINE_IDX: usize = 0;                               
+      12 +                                                               
+      13 +// How far the line index moves after each spoken line         
+      14 +const LINE_IDX_STEP: usize = 1;                                
+      15 +                                                               
+      16  type PlayLines = Vec<(usize, String)>;
+      17 
+      18  pub struct Player {
+     ...
+      27          Player {
+      28              name: name.to_string(),
+      29              lines: Vec::new(),
+      24 -            line_index: 0,                                     
+      30 +            line_index: FIRST_LINE_IDX,                        
+      31          }
+      32      }
+      33 
+     ...
+      93 
+      94          let (_, line_text) = &self.lines[self.line_index];
+      95          println!("{}", line_text);
+      90 -        self.line_index += 1;                                  
+      96 +        self.line_index += LINE_IDX_STEP;                      
+      97      }
+      98 
+      99      // Return the line number of the player's next line, or Non
+          e if no lines are left.
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +6 -3
+      15 
+      16  const FIRST_LINE_NUMBER: usize = 0;
+      17 
+      18 +// Distance between a line number and the one just before or af
+         +ter it                                                         
+      19 +const NEIGHBOR_LINE_OFFSET: usize = 1;                         
+      20 +                                                               
+      21  type PlayConfig = Vec<(String, String)>;
+      22 
+      23  pub struct SceneFragment {
+     ...
+      172                          // a huge line number could otherwise 
+           produce billions of warnings
+      173                          match line.cmp(&expected_line) {
+      174                              cmp::Ordering::Greater => {
+      172 -                                // line > expected_line >= 0, 
+          -so line - 1 cannot underflow                                  
+      173 -                                let last_missing = line - 1;  
+      175 +                                // line > expected_line >= 0, 
+          +so this subtraction cannot underflow                          
+      176 +                                let last_missing = line - NEIG
+          +HBOR_LINE_OFFSET;                                             
+      177 
+      178                                  if last_missing == expected_li
+           ne {
+      179                                      eprintln!("WARNING: Line {
+           } is missing", expected_line);
+     ...
+      194 
+      195                      self.players[idx].speak(&mut most_recent_s
+           peaker);
+      196                      // saturate so a line numbered usize::MAX 
+           cannot overflow
+      194 -                    expected_line = line.saturating_add(1);   
+      197 +                    expected_line = line.saturating_add(NEIGHB
+          +OR_LINE_OFFSET);                                              
+      198                  }
+      199              }
+      200          }
+
+⏺ It builds with no warnings and clippy is clean. Next I'm running the full
+  regression suite and the fuzzer, and diffing the output against the Lab 2
+  binary.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Most of those runs exited with code 2 because those scripts expect to be run
+  from inside their own folder. I'm rerunning the comparison from the right
+  folders.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All 50 script runs (with and without whinge) give the same stdout, stderr, and
+  exit code as the Lab 2 binary. I'll save the grading feedback to memory so
+  later labs avoid the same deduction.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Step 1 is done and the client behaves exactly as it did at the end of Lab 2.
+  The grader's hard coded 0 and 1 issue is fixed in the Lab 3 code. Nothing is
+  committed yet.
+
+  Layout (the new folder is lab3/, set up the same way as lab2/):
+  lab3/
+    CLAUDE.md          copied from lab2, updated for Lab 3
+    lab3client/        made with cargo new
+      Cargo.toml, .gitignore
+      src/main.rs
+      src/lab3/        declarations, mod, play, player, return_wrapper, 
+  scene_fragment
+      Hamlet files, test_inputs/, run_tests.sh, gen_output.sh, fuzz_test.py
+  lab3server/ and lab3testclient/ will sit next to lab3client/ when you get to
+  steps 7 to 12.
+
+  Renaming lab2 to lab3: I changed every lab2 and Lab 2 in the code, the header
+  comments and the test scripts. The binary is now called lab3client, so I
+  pointed the scripts at target/debug/lab3client and changed the fallback
+  program name in main.rs to "lab3client". No lab2 mentions are left.
+
+  Hard coded numbers: I replaced each 0 and 1 in the program code with a named
+  const:
+  - play.rs: FIRST_FRAGMENT_IDX and NEIGHBOR_FRAGMENT_OFFSET, used in recite.
+  - player.rs: FIRST_LINE_IDX and LINE_IDX_STEP, used for line_index.
+  - scene_fragment.rs: NEIGHBOR_LINE_OFFSET, used where it subtracts 1 for
+    missing lines and adds 1 to get the next expected line.
+
+  I left the numbers inside the #[cfg(test)] unit tests alone, since they are
+  test data. Tell me if you want those changed too.
+
+  Checks, run with cargo 1.71.0 locally (the same version as the Linux Lab, but
+  I couldn't run it on a CEC machine):
+  - cargo build and cargo clippy show no warnings, cargo fmt --check passes, and
+    all 16 unit tests pass.
+  - run_tests.sh passes 48 of 48, and the fuzzer passes 2050 of 2050.
+  - I ran both the Lab 2 binary and lab3client on all 25 scripts, with and
+    without whinge. All 50 runs give the same stdout, stderr and exit code.
+
+  Not done yet:
+  - There is no Lab 3 ReadMe.txt and no test_output.txt yet. I'll write those
+    when the lab is further along.
+  - I added the "no hard coded numbers, not even 0 and 1" rule to lab3/CLAUDE.md
+    and to my saved notes, so later work follows it.
+
+✻ Crunched for 1m 51s · done Tuesday, Nov 17 at 10:56 AM
+
+❯ what is the point of step 2                                                   
+
+⏺ Fetch(https://www.cse.wustl.edu/~cdgill/courses/cse5402/lab3/index.html)
+  ⎿  Received 32.7KB (200 OK)
+
+⏺ The page says step 2 is a hedge for later steps. In steps 5 and 6 the client
+  starts running SceneFragment::prepare and Player::prepare on separate threads.
+  Those functions print whinge warnings and errors to stderr, so several
+  threads can end up writing to the same stream at once. Step 2 gets the output
+  code ready for that.
+
+  The step changes two things.
+
+  1. You take the stream's lock yourself. writeln!(std::io::stdout().lock(), 
+  ...) takes the lock before writing, and other threads wait until it is
+  released.
+  - println! and eprintln! already lock the stream inside each call, so one line
+    will never get mixed with another thread's line, even today.
+  - The real gain is that once you hold the lock, you can keep it across several
+    writes. For example, Player::speak prints the name and then the line.
+    Holding one lock across both keeps another thread from slipping output in
+    between.
+  - If you just swap each macro one for one, every writeln! drops its lock at
+    the end of its own statement. That behaves about the same as println!. So
+    the step mostly sets you up for later, and that's fine.
+
+  2. Write errors become something you handle instead of a panic. println!
+  panics if the write fails. That can happen when stdout is a closed pipe, like
+  lab3client script.txt | head -1, or when the disk is full. writeln! returns a
+  Result, and the spec says you must deal with it rather than ignore it. That's
+  in line with the rest of your code, which turns failures into error codes
+  instead of crashing.
+
+  What to do on a failed write is up to you. You could return
+  ERR_FAILED_TO_GENERATE_SCRIPT or a new error code, or skip it if there's
+  nowhere left to report it, as long as you check it on purpose. Lab 2's grader
+  marked you down for unexplained choices, so it's worth a sentence in the
+  ReadMe on why you chose what you did.
+
+  Steps 3 and 4, wrapping the fragments and players in Arc<Mutex<...>>, do the
+  same thing for data: they make the structs safe to share before the threads
+  actually show up in steps 5 and 6.
+
+✻ Cogitated for 19s · done Tuesday, Nov 17 at 11:00 AM
+
+❯ i committed. lets start by replacing all eprintln with the lock version,      
+  returning a new error code with a similar naming syntax.                      
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I'm adding a general error code 3, ERR_FAILED_TO_WRITE_OUTPUT, so the println!
+  swap can reuse it, then I'll convert the eprintln! calls and update the
+  signatures to return Result. · summary
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client/src"
+      && python3 - <<'EOF'
+      import glob…)
+  ⎿  lab3/play.rs 6
+     lab3/scene_fragment.rs 9
+     lab3/declarations.rs 2
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/declarations.rs +3 -3
+      34      match File::open(file_name) {
+      35          Err(e) => {
+      36              if WHINGE_MODE.load(Ordering::SeqCst) {
+      37 -                eprintln!("WARNING: Failed to open file {} ({})
+         -", file_name, e);                                              
+      37 +                writeln!(io::stderr().lock(), "WARNING: Failed 
+         +to open file {} ({})", file_name, e).map_err(|_| ERR_FAILED_TO_
+         +WRITE_OUTPUT)?;                                                
+      38              }
+      39 
+      40              Err(ERR_FAILED_TO_GENERATE_SCRIPT)
+     ...
+      49                  match buf.read_line(&mut file_line) {
+      50                      Err(e) => {
+      51                          if WHINGE_MODE.load(Ordering::SeqCst) {
+      52 -                            eprintln!(                         
+      52 +                            writeln!(io::stderr().lock(),      
+      53                                  "WARNING: Failed to read a line
+           from file {} ({})",
+      54                                  file_name, e
+      55 -                            );                                 
+      55 +                            ).map_err(|_| ERR_FAILED_TO_WRITE_O
+         +UTPUT)?;                                                       
+      56                          }
+      57 
+      58                          return Err(ERR_FAILED_TO_GENERATE_SCRIP
+          T);
+  ⎿  Updated lab3client/src/lab3/play.rs +10 -10
+      66              [] => {}
+      67              [SCENE_DIRECTIVE] => {
+      68                  if whinge {
+      69 -                    eprintln!(                                 
+      69 +                    writeln!(io::stderr().lock(),              
+      70                          "WARNING: Skipping script line \"{}\" b
+          ecause its {} directive has no scene title",
+      71                          config_line, SCENE_DIRECTIVE
+      72 -                    );                                         
+      72 +                    ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+      73                  }
+      74              }
+      75              [SCENE_DIRECTIVE, title @ ..] => script_config.push
+          ((true, title.join(" "))),
+     ...
+      77                  script_config.push((false, config_file.to_strin
+          g()));
+      78 
+      79                  if whinge && !extra.is_empty() {
+      80 -                    eprintln!(                                 
+      80 +                    writeln!(io::stderr().lock(),              
+      81                          "WARNING: Ignoring extra tokens \"{}\" 
+          after configuration file {} in script line \"{}\"",
+      82                          extra.join(" "),
+      83                          config_file,
+      84                          config_line
+      85 -                    );                                         
+      85 +                    ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+      86                  }
+      87              }
+      88          }
+     ...
+       95 
+       96          // a missing script file is fatal
+       97          if grab_trimmed_file_lines(script_file, &mut lines).is
+           _err() {
+       98 -            eprintln!("ERROR: Failed to read script file {}", 
+          -script_file);                                                 
+       98 +            writeln!(io::stderr().lock(), "ERROR: Failed to re
+          +ad script file {}", script_file).map_err(|_| ERR_FAILED_TO_WRI
+          +TE_OUTPUT)?;                                                  
+       99              return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+      100          }
+      101 
+     ...
+      103          lines.retain(|line| !line.is_empty());
+      104 
+      105          if lines.is_empty() {
+      106 -            eprintln!("ERROR: Script file {script_file} is emp
+          -ty");                                                         
+      106 +            writeln!(io::stderr().lock(), "ERROR: Script file 
+          +{script_file} is empty").map_err(|_| ERR_FAILED_TO_WRITE_OUTPU
+          +T)?;                                                          
+      107              return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+     … +23 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/player.rs +3 -3
+      62              match first_token.parse::<usize>() {
+      63                  Err(_) => {
+      64                      if WHINGE_MODE.load(atomic::Ordering::SeqCs
+          t) {
+      65 -                        eprintln!("WARNING: Skipping {}'s line 
+         -because its first token \"{}\" does not represent a valid usize
+         - value", self.name, first_token);                              
+      65 +                        writeln!(io::stderr().lock(), "WARNING:
+         + Skipping {}'s line because its first token \"{}\" does not rep
+         +resent a valid usize value", self.name, first_token).map_err(|_
+         +| ERR_FAILED_TO_WRITE_OUTPUT)?;                                
+      66                      }
+      67                  }
+      68                  Ok(line_number) => {
+     ...
+      72          } else if WHINGE_MODE.load(atomic::Ordering::SeqCst) {
+      73              // no whitespace at all means the line holds a sing
+          le token, so it cannot
+      74              // carry both a line number and the text the charac
+          ter speaks
+      75 -            eprintln!(                                         
+      75 +            writeln!(io::stderr().lock(),                      
+      76                  "WARNING: Skipping {}'s line \"{}\" because it 
+          has only one token",
+      77                  self.name, line
+      78 -            );                                                 
+      78 +            ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;        
+      79          }
+      80      }
+      81 
+  ⎿  Updated lab3client/src/lab3/return_wrapper.rs +1 -1
+      28      // then return the code as the program's exit code.
+      29      fn report(self) -> ExitCode {
+      30          if self.error_code != Self::SUCCESS {
+      31 -            eprintln!("Error: {}", self.error_code);           
+      31 +            writeln!(io::stderr().lock(), "Error: {}", self.err
+         +or_code).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;             
+      32          }
+      33 
+      34          ExitCode::from(self.error_code)
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +14 -14
+      43              let mut player = Player::new(character_name);
+      44 
+      45              if player.prepare(character_file_name).is_err() {
+      46 -                eprintln!(                                     
+      46 +                writeln!(io::stderr().lock(),                  
+      47                      "ERROR: Failed to read part file {} for cha
+          racter {}",
+      48                      character_file_name, character_name
+      49 -                );                                             
+      49 +                ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;    
+      50                  return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+      51              }
+      52 
+     ...
+      67          let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+      68 
+      69          if words.len() != LINE_TOKEN_COUNT && whinge {
+      70 -            eprintln!(                                         
+      70 +            writeln!(io::stderr().lock(),                      
+      71                  "WARNING: Configuration line \"{}\" has {} toke
+          ns, expected {}",
+      72                  config_line,
+      73                  words.len(),
+      74                  LINE_TOKEN_COUNT
+      75 -            );                                                 
+      75 +            ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;        
+      76          }
+      77 
+      78          if words.len() >= LINE_TOKEN_COUNT {
+     ...
+      81              // Both entries are still kept. The warning is ther
+          e because the
+      82              // character will then enter and exit more than onc
+          e.
+      83              if whinge && play_config.iter().any(|(name, _)| nam
+          e == character_name) {
+      84 -                eprintln!(                                     
+      84 +                writeln!(io::stderr().lock(),                  
+      85                      "WARNING: Character {} in configuration lin
+          e \"{}\" is already listed, so it will enter and exit more than
+           once",
+      86                      character_name, config_line
+      87 -                );                                             
+      87 +                ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;    
+      88              }
+      89 
+      90              play_config.push((
+     ...
+      102 
+      103          // a missing configuration file is fatal
+     … +46 lines (ctrl+o to expand)
+
+⏺ All 20 calls are converted. Now I'll add the const and imports, and update the
+  functions that returned ().
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client/src"
+      && python3 - <<'EOF'
+      def edit(p, pairs):…)  ⎿      // the text. Blank lines are skipped. In whinge mode, warn about l
+     ines that have only
+         // one token or do not start with a valid line number.
+     … +48 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/declarations.rs +5
+       6  use std::fs::File;
+       7  use std::io::BufRead;
+       8  use std::io::BufReader;
+       9 +use std::io::{self, Write};                                    
+      10  use std::sync::atomic::AtomicBool;
+      11  use std::sync::atomic::Ordering;
+      12 
+     ...
+      24  // For example, a file could not be opened or read, or its cont
+          ent is malformed.
+      25  pub const ERR_FAILED_TO_GENERATE_SCRIPT: u8 = 2;
+      26 
+      27 +// Error code 3: Writing to standard output or standard error f
+         +ailed.                                                         
+      28 +// For example, the output was piped to a program that already 
+         +closed.                                                        
+      29 +pub const ERR_FAILED_TO_WRITE_OUTPUT: u8 = 3;                  
+      30 +                                                               
+      31  // read_line reports zero bytes read only at end of file
+      32  pub const BYTES_READ_AT_EOF: usize = 0;
+      33 
+  ⎿  Updated lab3client/src/lab3/play.rs +11 -4
+       5 
+       6  use super::declarations::*;
+       7  use super::scene_fragment::SceneFragment;
+       8 +use std::io::{self, Write};                                    
+       9  use std::sync::atomic::Ordering;
+      10 
+      11  // Index of the first scene fragment in the play
+     ...
+      57      // Add one script line to the script config. Blank lines ar
+          e skipped. A [scene] line
+      58      // adds a new scene title, and any other line adds its firs
+          t token as a configuration file.
+      59      // In whinge mode, warn about a [scene] line with no title 
+          and about extra tokens.
+      59 -    fn add_config(config_line: &str, script_config: &mut Script
+         -Config) {                                                      
+      60 +    // Return an error if a warning cannot be written.         
+      61 +    fn add_config(config_line: &str, script_config: &mut Script
+         +Config) -> Result<(), u8> {                                    
+      62          let words: Vec<&str> = config_line.split_whitespace().c
+          ollect();
+      63 
+      64          let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+     ...
+      88                  }
+      89              }
+      90          }
+      91 +                                                               
+      92 +        Ok(())                                                 
+      93      }
+      94 
+      95      // Read the script file and add each non-blank line to the 
+          script config.
+     ...
+      112          }
+      113 
+      114          for line in &lines {
+      111 -            Self::add_config(line, script_config);            
+      115 +            Self::add_config(line, script_config)?;           
+      116          }
+      117 
+      118          Ok(())
+     ...
+      148      // Recite each scene fragment in order. Everyone in the fi
+           rst fragment enters at the start,
+      149      // and everyone in the last fragment exits at the end. Bet
+           ween fragments, only players
+      150      // who are not in both fragments enter or exit.
+      147 -    pub fn recite(&mut self) {                                
+      151 +    // Return an error if any output cannot be written.       
+      152 +    pub fn recite(&mut self) -> Result<(), u8> {              
+      153          // Can't cleanly do a for_each because a &self.fragmen
+           ts[i - 1] is another borrow,
+      154          // since the iterator borrows for its entire duration.
+     … +16 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/player.rs +6 -4
+       5 
+       6  use super::declarations::*;
+       7  use std::cmp;
+       8 +use std::io::{self, Write};                                    
+       9  use std::sync::atomic;
+      10 
+      11  // Index of the first line a player speaks
+     ...
+      33      }
+      34 
+      35      // Read the player's part file, add each valid line, and so
+          rt the lines by line number.
+      35 -    // Return an error if the file cannot be read.             
+      36 +    // Return an error if the file cannot be read or a warning 
+         +cannot be written.                                             
+      37      pub fn prepare(&mut self, part_file_name: &str) -> Result<(
+          ), u8> {
+      38          let mut lines = Vec::new();
+      39 
+      40          grab_trimmed_file_lines(part_file_name, &mut lines)?;
+      41 
+      42          for line in lines {
+      42 -            self.add_script_line(&line);                       
+      43 +            self.add_script_line(&line)?;                      
+      44          }
+      45 
+      46          // Only sort by line number so if two lines have the sa
+          me number,
+     ...
+      54      // Add one line from the part file. The first token is the 
+          line number and the rest is
+      55      // the text. Blank lines are skipped. In whinge mode, warn 
+          about lines that have only
+      56      // one token or do not start with a valid line number.
+      56 -    fn add_script_line(&mut self, line: &str) {                
+      57 +    // Return an error if a warning cannot be written.         
+      58 +    fn add_script_line(&mut self, line: &str) -> Result<(), u8>
+         + {                                                             
+      59          if line.is_empty() {
+      58 -            return;                                            
+      60 +            return Ok(());                                     
+      61          }
+      62 
+      63          if let Some((first_token, rest)) = line.split_once(char
+          ::is_whitespace) {
+  ⎿  Updated lab3client/src/lab3/return_wrapper.rs +2
+       3  // Define the ReturnWrapper struct. It wraps the program's resu
+          lt so main can return it,
+       4  // and turns that result into the program's exit code.
+       5 
+       6 +use super::declarations::ERR_FAILED_TO_WRITE_OUTPUT;           
+       7 +use std::io::{self, Write};                                    
+       8  use std::process::{ExitCode, Termination};
+       9 
+      10  pub struct ReturnWrapper {
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +9 -6
+       7  use super::player::Player;
+       8  use std::cmp;
+       9  use std::collections::HashSet;
+      10 +use std::io::{self, Write};                                    
+      11  use std::sync::atomic::Ordering;
+      12 
+      13  const LINE_IDX_CHARACTER_NAME: usize = 0;
+     ...
+      62      // Add one configuration line to the play config. The first
+           two tokens are the character
+      63      // name and part file. Lines with fewer than two tokens are
+           skipped, and extra tokens are
+      64      // ignored. In whinge mode, warn if a line does not have ex
+          actly two tokens, or if
+      64 -    // its character was already listed.                       
+      65 -    fn add_config(config_line: &str, play_config: &mut PlayConf
+         -ig) {                                                          
+      65 +    // its character was already listed. Return an error if a w
+         +arning cannot be written.                                      
+      66 +    fn add_config(config_line: &str, play_config: &mut PlayConf
+         +ig) -> Result<(), u8> {                                        
+      67          let words: Vec<&str> = config_line.split_whitespace().c
+          ollect();
+      68          let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+      69 
+     ...
+       93                  words[LINE_IDX_CHARACTER_FILE].to_string(),
+       94              ));
+       95          }
+       96 +                                                              
+       97 +        Ok(())                                                
+       98      }
+       99 
+      100      // Read the configuration file and add each non-blank line
+            to the play config.
+     ...
+      119          }
+      120 
+      121          for line in &lines {
+      119 -            Self::add_config(line, play_config);              
+      122 +            Self::add_config(line, play_config)?;             
+      123          }
+      124 
+      125          // Check if a configuration file only had junk
+     ...
+      144      }
+      145 
+      146      // Print every player's lines in line number order. In whi
+           nge mode, warn about
+      144 -    // missing or duplicated line numbers.                    
+      145 -    pub fn recite(&mut self) {                                
+      147 +    // missing or duplicated line numbers. Return an error if 
+          +a warning cannot be written.                                  
+      148 +    pub fn recite(&mut self) -> Result<(), u8> {              
+     … +11 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     lab3client/src/main.rs
+
+⏺ Two spots still need fixing: add_script_line is missing its final Ok(()), and
+  report can't use ? because it returns an ExitCode.
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client/src"
+      && python3 - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿  error[internal]: left behind trailing whitespace
+       --> /Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client/
+     src/lab3/scene_fragment.rs:90:90:46
+     … +29 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/declarations.rs +13 -4
+      39      match File::open(file_name) {
+      40          Err(e) => {
+      41              if WHINGE_MODE.load(Ordering::SeqCst) {
+      42 -                writeln!(io::stderr().lock(), "WARNING: Failed 
+         -to open file {} ({})", file_name, e).map_err(|_| ERR_FAILED_TO_
+         -WRITE_OUTPUT)?;                                                
+      42 +                writeln!(                                      
+      43 +                    io::stderr().lock(),                       
+      44 +                    "WARNING: Failed to open file {} ({})",    
+      45 +                    file_name,                                 
+      46 +                    e                                          
+      47 +                )                                              
+      48 +                .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;     
+      49              }
+      50 
+      51              Err(ERR_FAILED_TO_GENERATE_SCRIPT)
+     ...
+      60                  match buf.read_line(&mut file_line) {
+      61                      Err(e) => {
+      62                          if WHINGE_MODE.load(Ordering::SeqCst) {
+      57 -                            writeln!(io::stderr().lock(),      
+      63 +                            writeln!(                          
+      64 +                                io::stderr().lock(),           
+      65                                  "WARNING: Failed to read a line
+           from file {} ({})",
+      59 -                                file_name, e                   
+      60 -                            ).map_err(|_| ERR_FAILED_TO_WRITE_O
+         -UTPUT)?;                                                       
+      66 +                                file_name,                     
+      67 +                                e                              
+      68 +                            )                                  
+      69 +                            .map_err(|_| ERR_FAILED_TO_WRITE_OU
+         +TPUT)?;                                                        
+      70                          }
+      71 
+      72                          return Err(ERR_FAILED_TO_GENERATE_SCRIP
+          T);
+  ⎿  Updated lab3client/src/lab3/play.rs +15 -4
+       99 
+      100          // a missing script file is fatal
+      101          if grab_trimmed_file_lines(script_file, &mut lines).is
+           _err() {
+      102 -            writeln!(io::stderr().lock(), "ERROR: Failed to re
+          -ad script file {}", script_file).map_err(|_| ERR_FAILED_TO_WRI
+          -TE_OUTPUT)?;                                                  
+      102 +            writeln!(                                         
+      103 +                io::stderr().lock(),                          
+      104 +                "ERROR: Failed to read script file {}",       
+      105 +                script_file                                   
+      106 +            )                                                 
+      107 +            .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;        
+      108              return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+      109          }
+      110 
+     ...
+      112          lines.retain(|line| !line.is_empty());
+      113 
+      114          if lines.is_empty() {
+      110 -            writeln!(io::stderr().lock(), "ERROR: Script file 
+          -{script_file} is empty").map_err(|_| ERR_FAILED_TO_WRITE_OUTPU
+          -T)?;                                                          
+      115 +            writeln!(                                         
+      116 +                io::stderr().lock(),                          
+      117 +                "ERROR: Script file {script_file} is empty"   
+      118 +            )                                                 
+      119 +            .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;        
+      120              return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+      121          }
+      122 
+     ...
+      137 
+      138          match self.fragments.first() {
+      139              None => {
+      131 -                writeln!(io::stderr().lock(),                 
+      140 +                writeln!(                                     
+      141 +                    io::stderr().lock(),                      
+      142                      "ERROR: Script file {} does not name any c
+           onfiguration files",
+      143                      script_file
+      134 -                ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;   
+      144 +                )                                             
+      145 +                .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;    
+      146                  Err(ERR_FAILED_TO_GENERATE_SCRIPT)
+      147              }
+      148              Some(first) if first.title.is_empty() => {
+  ⎿  Updated lab3client/src/lab3/player.rs +8 -3
+      74          } else if WHINGE_MODE.load(atomic::Ordering::SeqCst) {
+      75              // no whitespace at all means the line holds a sing
+          le token, so it cannot
+      76              // carry both a line number and the text the charac
+          ter speaks
+      77 -            writeln!(io::stderr().lock(),                      
+      77 +            writeln!(                                          
+      78 +                io::stderr().lock(),                           
+      79                  "WARNING: Skipping {}'s line \"{}\" because it 
+          has only one token",
+      79 -                self.name, line                                
+      80 -            ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;        
+      80 +                self.name,                                     
+      81 +                line                                           
+      82 +            )                                                  
+      83 +            .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;         
+      84          }
+      85 +                                                               
+      86 +        Ok(())                                                 
+      87      }
+      88 
+      89      // Print the player's next line and move on to the one afte
+          r it. If a different player
+  ⎿  Updated lab3client/src/lab3/return_wrapper.rs +6 -3
+      27 
+      28  impl Termination for ReturnWrapper {
+      29      // Called when main returns. Print the error code to stderr
+           if the program failed,
+      30 -    // then return the code as the program's exit code.        
+      30 +    // then return the code as the program's exit code. If the 
+         +error code cannot be                                           
+      31 +    // written, return the write error code instead, like the r
+         +est of the program does.                                       
+      32      fn report(self) -> ExitCode {
+      32 -        if self.error_code != Self::SUCCESS {                  
+      33 -            writeln!(io::stderr().lock(), "Error: {}", self.err
+         -or_code).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;             
+      33 +        if self.error_code != Self::SUCCESS                    
+      34 +            && writeln!(io::stderr().lock(), "Error: {}", self.
+         +error_code).is_err()                                           
+      35 +        {                                                      
+      36 +            return ExitCode::from(ERR_FAILED_TO_WRITE_OUTPUT); 
+      37          }
+      38 
+      39          ExitCode::from(self.error_code)
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +44 -14
+      44              let mut player = Player::new(character_name);
+      45 
+      46              if player.prepare(character_file_name).is_err() {
+      47 -                writeln!(io::stderr().lock(),                  
+      47 +                writeln!(                                      
+      48 +                    io::stderr().lock(),                       
+      49                      "ERROR: Failed to read part file {} for cha
+          racter {}",
+      49 -                    character_file_name, character_name        
+      50 -                ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;    
+      50 +                    character_file_name,                       
+      51 +                    character_name                             
+      52 +                )                                              
+      53 +                .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;     
+      54                  return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+      55              }
+      56 
+     ...
+      71          let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+      72 
+      73          if words.len() != LINE_TOKEN_COUNT && whinge {
+      71 -            writeln!(io::stderr().lock(),                      
+      74 +            writeln!(                                          
+      75 +                io::stderr().lock(),                           
+      76                  "WARNING: Configuration line \"{}\" has {} toke
+          ns, expected {}",
+      77                  config_line,
+      78                  words.len(),
+      79                  LINE_TOKEN_COUNT
+      76 -            ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;        
+      80 +            )                                                  
+      81 +            .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;         
+      82          }
+      83 
+      84          if words.len() >= LINE_TOKEN_COUNT {
+     ...
+      110 
+      111          // a missing configuration file is fatal
+      112          if grab_trimmed_file_lines(config_file, &mut lines).is
+           _err() {
+      108 -            writeln!(io::stderr().lock(), "ERROR: Failed to re
+          -ad configuration file {}", config_file).map_err(|_| ERR_FAILED
+          -_TO_WRITE_OUTPUT)?;                                           
+      113 +            writeln!(                                         
+      114 +                io::stderr().lock(),                          
+      115 +                "ERROR: Failed to read configuration file {}",
+      116 +                config_file                                   
+     … +66 lines (ctrl+o to expand)
+
+⏺ rustfmt choked on trailing spaces my script left behind. Removing them and
+  running format again.
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client" &&
+      sed -i '' 's/[[:space:]]*$//' src/main.rs src/lab3/*.rs && cargo fmt &&
+      cargo fmt --chec…)
+  ⎿  FMT_OK
+         Finished dev [unoptimized + debuginfo] target(s) in 0.29s
+         Finished dev [unoptimized + debuginfo] target(s) in 0.11s
+     … +10 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/play.rs +3 -3
+      68              [] => {}
+      69              [SCENE_DIRECTIVE] => {
+      70                  if whinge {
+      71 -                    writeln!(io::stderr().lock(),              
+      71 +                    writeln!(io::stderr().lock(),              
+      72                          "WARNING: Skipping script line \"{}\" b
+          ecause its {} directive has no scene title",
+      73                          config_line, SCENE_DIRECTIVE
+      74                      ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+     ...
+      79                  script_config.push((false, config_file.to_strin
+          g()));
+      80 
+      81                  if whinge && !extra.is_empty() {
+      82 -                    writeln!(io::stderr().lock(),              
+      82 +                    writeln!(io::stderr().lock(),              
+      83                          "WARNING: Ignoring extra tokens \"{}\" 
+          after configuration file {} in script line \"{}\"",
+      84                          extra.join(" "),
+      85                          config_file,
+     ...
+      146                  Err(ERR_FAILED_TO_GENERATE_SCRIPT)
+      147              }
+      148              Some(first) if first.title.is_empty() => {
+      149 -                writeln!(io::stderr().lock(),                 
+      149 +                writeln!(io::stderr().lock(),                 
+      150                      "ERROR: Script file {} must give a [scene]
+            title before its first configuration file",
+      151                      script_file
+      152                  ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +1 -1
+      87              // Both entries are still kept. The warning is ther
+          e because the
+      88              // character will then enter and exit more than onc
+          e.
+      89              if whinge && play_config.iter().any(|(name, _)| nam
+          e == character_name) {
+      90 -                writeln!(io::stderr().lock(),                  
+      90 +                writeln!(io::stderr().lock(),                  
+      91                      "WARNING: Character {} in configuration lin
+          e \"{}\" is already listed, so it will enter and exit more than
+           once",
+      92                      character_name, config_line
+      93                  ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+
+⏺ Format, build and clippy are clean with all 16 unit tests passing. Next I'll
+  check behavior with the regression suite, the fuzzer, a Lab 2 comparison, and
+  a run where stderr can't be written to exercise the new error code. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Every eprintln! in lab3client now uses writeln!(io::stderr().lock(), ...) (20
+  calls in 5 files). A failed write now returns a new error code,
+  ERR_FAILED_TO_WRITE_OUTPUT. Output is unchanged and all the tests still pass.
+  Nothing is committed.
+
+  New error code in declarations.rs, named like the other two:
+  // Error code 3: Writing to standard output or standard error failed.
+  // For example, the output was piped to a program that already closed.
+  pub const ERR_FAILED_TO_WRITE_OUTPUT: u8 = 3;
+  I didn't put "stderr" in the name, so the println! swap can reuse it.
+
+  How it's handled: each call ends with .map_err(|_| 
+  ERR_FAILED_TO_WRITE_OUTPUT)?. For ? to work, these functions now return
+  Result<(), u8> instead of nothing:
+  - Play::add_config and Play::recite
+  - SceneFragment::add_config and SceneFragment::recite
+  - Player::add_script_line
+
+  Their callers, including run() in main.rs, now pass the error up with ?. I
+  added "Return an error if…" to each changed function's summary comment.
+
+  Two choices you may want to change:
+  1. If the write fails while printing an ERROR: message, the program returns 3
+     instead of 2. The ? on the write runs before the original return 
+     Err(ERR_FAILED_TO_GENERATE_SCRIPT), so the write failure wins.
+  2. ReturnWrapper::report returns an ExitCode, so ? can't be used there. If
+     printing Error: N fails, it returns exit code 3, which matches the first
+     choice. The other option is to keep the original code there, since nothing
+     can be printed anyway.
+
+  Checks:
+  - cargo fmt, build and clippy show no warnings, and all 16 unit tests pass.
+  - run_tests.sh passes 48 of 48, and the fuzzer passes 2050 of 2050.
+  - All 50 script runs still give the same stdout, stderr and exit code as the
+    Lab 2 binary.
+  - I also ran the program with stderr sent to a closed pipe, so every write
+    fails. Runs that try to write to stderr exit with 3: a whinge run, and a
+    script file that doesn't exist. A run that writes nothing to stderr still
+    exits with 0. The test script is at
+    /private/tmp/claude-501/-Users-prestonmeek-Desktop-CLASS-REPOS-CSE-5402/0335
+    c9b6-8592-4298-bfdf-fdd956b6d713/scratchpad/closed_stderr.py.
+
+  run_tests.sh doesn't test exit code 3 yet. Want me to add the closed stderr
+  cases to it, or move on to the println! calls?
+
+✻ Churned for 1m 39s · done Tuesday, Nov 17 at 11:04 AM
+
+❯ i like this, but can we turn the writeln + map into our own macros, like      
+  write_error!, write_message! ? start w write_error!. should just wrap writeln 
+  + map                                                                         
+  ⎿  Loaded ../CLAUDE.md
+
+⏺ I'll define write_error! in declarations.rs and export it with pub(crate) use,
+  so the files that already do use super::declarations::* pick it up. The macro
+  covers only writeln! plus the map_err. The ? stays at each call site, which
+  also lets report() keep using .is_err().
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ My cargo fmt run moved .map_err onto its own line, so the match failed and the
+  script changed nothing. I'm rerunning with a whitespace-tolerant match and
+  handling the .is_err() call in report() separately. · summary
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client/src"
+      && git diff --stat . && python3 - <<'EOF'
+      import glob, re…)
+  ⎿   lab3/lab3client/src/lab3/declarations.rs   | 22 +++++++--
+      lab3/lab3client/src/lab3/play.rs           | 46 ++++++++++++------
+      lab3/lab3client/src/lab3/player.rs         | 23 +++++----
+     … +17 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/declarations.rs +17 -12
+       6  use std::fs::File;
+       7  use std::io::BufRead;
+       8  use std::io::BufReader;
+       9 -use std::io::{self, Write};                                    
+       9  use std::sync::atomic::AtomicBool;
+      10  use std::sync::atomic::Ordering;
+      11 
+     ...
+      32 
+      33  pub static WHINGE_MODE: AtomicBool = AtomicBool::new(false);
+      34 
+      35 +// Write a line to standard error, the same way eprintln! does,
+         + but lock stderr first.                                        
+      36 +// If the write fails, turn the error into ERR_FAILED_TO_WRITE_
+         +OUTPUT.                                                        
+      37 +// The caller decides what to do with the Result, usually by ad
+         +ding ?.                                                        
+      38 +macro_rules! write_error {                                     
+      39 +    ($($arg:tt)*) => {{                                        
+      40 +        use std::io::Write;                                    
+      41 +        writeln!(std::io::stderr().lock(), $($arg)*)           
+      42 +            .map_err(|_| $crate::lab3::declarations::ERR_FAILED
+         +_TO_WRITE_OUTPUT)                                              
+      43 +    }};                                                        
+      44 +}                                                              
+      45 +                                                               
+      46 +// Let other modules use write_error! through a normal use stat
+         +ement.                                                         
+      47 +pub(crate) use write_error;                                    
+      48 +                                                               
+      49  // Given a file name, output to a vector of Strings where each 
+          String is a trimmed line in that file.
+      50  // Return an error code if this operation fails, otherwise an e
+          mpty Ok.
+      51  pub fn grab_trimmed_file_lines(file_name: &str, file_lines: &mu
+          t Vec<String>) -> Result<(), u8> {
+      52      match File::open(file_name) {
+      53          Err(e) => {
+      54              if WHINGE_MODE.load(Ordering::SeqCst) {
+      42 -                writeln!(                                      
+      43 -                    io::stderr().lock(),                       
+      44 -                    "WARNING: Failed to open file {} ({})",    
+      45 -                    file_name,                                 
+      46 -                    e                                          
+      47 -                )                                              
+      48 -                .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;     
+      55 +                write_error!("WARNING: Failed to open file {} (
+         +{})", file_name, e)?;                                          
+      56              }
+      57 
+     … +16 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/play.rs +10 -25
+       5 
+       6  use super::declarations::*;
+       7  use super::scene_fragment::SceneFragment;
+       8 -use std::io::{self, Write};                                    
+       8  use std::sync::atomic::Ordering;
+       9 
+      10  // Index of the first scene fragment in the play
+     ...
+      67              [] => {}
+      68              [SCENE_DIRECTIVE] => {
+      69                  if whinge {
+      71 -                    writeln!(io::stderr().lock(),              
+      72 -                        "WARNING: Skipping script line \"{}\" b
+         -ecause its {} directive has no scene title",                   
+      70 +                    write_error!("WARNING: Skipping script line
+         + \"{}\" because its {} directive has no scene title",          
+      71                          config_line, SCENE_DIRECTIVE
+      74 -                    ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+      72 +                    )?;                                        
+      73                  }
+      74              }
+      75              [SCENE_DIRECTIVE, title @ ..] => script_config.push
+          ((true, title.join(" "))),
+     ...
+      77                  script_config.push((false, config_file.to_strin
+          g()));
+      78 
+      79                  if whinge && !extra.is_empty() {
+      82 -                    writeln!(io::stderr().lock(),              
+      83 -                        "WARNING: Ignoring extra tokens \"{}\" 
+         -after configuration file {} in script line \"{}\"",            
+      80 +                    write_error!("WARNING: Ignoring extra token
+         +s \"{}\" after configuration file {} in script line \"{}\"",   
+      81                          extra.join(" "),
+      82                          config_file,
+      83                          config_line
+      87 -                    ).map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;
+      84 +                    )?;                                        
+      85                  }
+      86              }
+      87          }
+     ...
+       96 
+       97          // a missing script file is fatal
+       98          if grab_trimmed_file_lines(script_file, &mut lines).is
+           _err() {
+      102 -            writeln!(                                         
+      103 -                io::stderr().lock(),                          
+      104 -                "ERROR: Failed to read script file {}",       
+      105 -                script_file                                   
+     … +41 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/player.rs +3 -6
+       5 
+       6  use super::declarations::*;
+       7  use std::cmp;
+       8 -use std::io::{self, Write};                                    
+       8  use std::sync::atomic;
+       9 
+      10  // Index of the first line a player speaks
+     ...
+      63              match first_token.parse::<usize>() {
+      64                  Err(_) => {
+      65                      if WHINGE_MODE.load(atomic::Ordering::SeqCs
+          t) {
+      67 -                        writeln!(io::stderr().lock(), "WARNING:
+         - Skipping {}'s line because its first token \"{}\" does not rep
+         -resent a valid usize value", self.name, first_token).map_err(|_
+         -| ERR_FAILED_TO_WRITE_OUTPUT)?;                                
+      66 +                        write_error!("WARNING: Skipping {}'s li
+         +ne because its first token \"{}\" does not represent a valid us
+         +ize value", self.name, first_token)?;                          
+      67                      }
+      68                  }
+      69                  Ok(line_number) => {
+     ...
+      73          } else if WHINGE_MODE.load(atomic::Ordering::SeqCst) {
+      74              // no whitespace at all means the line holds a sing
+          le token, so it cannot
+      75              // carry both a line number and the text the charac
+          ter speaks
+      77 -            writeln!(                                          
+      78 -                io::stderr().lock(),                           
+      76 +            write_error!(                                      
+      77                  "WARNING: Skipping {}'s line \"{}\" because it 
+          has only one token",
+      78                  self.name,
+      79                  line
+      82 -            )                                                  
+      83 -            .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;         
+      80 +            )?;                                                
+      81          }
+      82 
+      83          Ok(())
+  ⎿  Updated lab3client/src/lab3/return_wrapper.rs +2 -5
+       3  // Define the ReturnWrapper struct. It wraps the program's resu
+          lt so main can return it,
+       4  // and turns that result into the program's exit code.
+       5 
+       6 -use super::declarations::ERR_FAILED_TO_WRITE_OUTPUT;           
+       7 -use std::io::{self, Write};                                    
+       6 +use super::declarations::{write_error, ERR_FAILED_TO_WRITE_OUTP
+         +UT};                                                           
+       7  use std::process::{ExitCode, Termination};
+       8 
+       9  pub struct ReturnWrapper {
+     ...
+      29      // then return the code as the program's exit code. If the 
+          error code cannot be
+      30      // written, return the write error code instead, like the r
+          est of the program does.
+      31      fn report(self) -> ExitCode {
+      33 -        if self.error_code != Self::SUCCESS                    
+      34 -            && writeln!(io::stderr().lock(), "Error: {}", self.
+         -error_code).is_err()                                           
+      35 -        {                                                      
+      32 +        if self.error_code != Self::SUCCESS && write_error!("Er
+         +ror: {}", self.error_code).is_err() {                          
+      33              return ExitCode::from(ERR_FAILED_TO_WRITE_OUTPUT);
+      34          }
+      35 
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +14 -44
+       7  use super::player::Player;
+       8  use std::cmp;
+       9  use std::collections::HashSet;
+      10 -use std::io::{self, Write};                                    
+      10  use std::sync::atomic::Ordering;
+      11 
+      12  const LINE_IDX_CHARACTER_NAME: usize = 0;
+     ...
+      43              let mut player = Player::new(character_name);
+      44 
+      45              if player.prepare(character_file_name).is_err() {
+      47 -                writeln!(                                      
+      48 -                    io::stderr().lock(),                       
+      46 +                write_error!(                                  
+      47                      "ERROR: Failed to read part file {} for cha
+          racter {}",
+      48                      character_file_name,
+      49                      character_name
+      52 -                )                                              
+      53 -                .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;     
+      50 +                )?;                                            
+      51                  return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
+      52              }
+      53 
+     ...
+      68          let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+      69 
+      70          if words.len() != LINE_TOKEN_COUNT && whinge {
+      74 -            writeln!(                                          
+      75 -                io::stderr().lock(),                           
+      71 +            write_error!(                                      
+      72                  "WARNING: Configuration line \"{}\" has {} toke
+          ns, expected {}",
+      73                  config_line,
+      74                  words.len(),
+      75                  LINE_TOKEN_COUNT
+      80 -            )                                                  
+      81 -            .map_err(|_| ERR_FAILED_TO_WRITE_OUTPUT)?;         
+      76 +            )?;                                                
+      77          }
+      78 
+      79          if words.len() >= LINE_TOKEN_COUNT {
+     ...
+      82              // Both entries are still kept. The warning is ther
+          e because the
+      83              // character will then enter and exit more than onc
+          e.
+     … +83 lines (ctrl+o to expand)
+
+⏺ All 20 call sites now use write_error!, and it builds with no warnings.
+  Checking a couple of the changed spots, then rerunning the behavior tests.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ write_error! is in place, and all 20 stderr writes in lab3client now use it.
+  Behavior is the same as before. Nothing is committed.
+
+  The macro, in declarations.rs:
+  // Write a line to standard error, the same way eprintln! does, but lock 
+  stderr first.
+  // If the write fails, turn the error into ERR_FAILED_TO_WRITE_OUTPUT.
+  // The caller decides what to do with the Result, usually by adding ?.
+  macro_rules! write_error {
+      ($($arg:tt)*) => {{
+          use std::io::Write;
+          writeln!(std::io::stderr().lock(), $($arg)*)
+              .map_err(|_|
+  $crate::lab3::declarations::ERR_FAILED_TO_WRITE_OUTPUT)
+      }};
+  }
+
+  // Let other modules use write_error! through a normal use statement.
+  pub(crate) use write_error;
+
+  A typical call site now looks like:
+  write_error!("ERROR: Script file {script_file} is empty")?;
+
+  How it fits together:
+  - The macro brings in the Write trait itself and uses the full path to the
+    error code. So the calling files don't need any extra imports, and I removed
+    the use std::io::{self, Write}; lines that are no longer used.
+  - The pub(crate) use line lets the macro come in through the use 
+    super::declarations::* lines those files already have. return_wrapper.rs
+    imports it by name.
+  - The ? stays at each call site. That keeps the early return visible, and lets
+    report() use write_error!(...).is_err() and still return an ExitCode.
+
+  Checks:
+  - cargo fmt, build and clippy show no warnings, and all 16 unit tests pass.
+  - run_tests.sh passes 48 of 48, and the fuzzer passes 2050 of 2050.
+  - All 50 script runs still match Lab 2 exactly.
+  - With stderr sent to a closed pipe, runs that try to write to stderr still
+    exit with 3, and a run with nothing to write still exits with 0.
+
+  write_message! for stdout would be the same macro using stdout(). Say when you
+  want it.
+
+✻ Sautéed for 59s · done Tuesday, Nov 17 at 11:14 AM
+
+❯ is this a clean approach?                                                     
+
+⏺ Yes, it's clean and fairly standard Rust. A macro is the right tool here
+  because format strings like "{}" only work through macros. A plain function
+  would need format_args! at every call, which reads worse.
+
+  What makes it clean:
+  - One place for the rule. If you change what a failed write means, you edit
+    one macro instead of 20 call sites.
+  - The ? stays where you can see it. Each early return is still visible at the
+    call site, and report() can do something different with .is_err(). Folding
+    the ? into the macro would hide the control flow and break report().
+  - It works the same from any file.
+    $crate::lab3::declarations::ERR_FAILED_TO_WRITE_OUTPUT and the use 
+    std::io::Write inside the macro's own block mean it doesn't depend on what
+    the calling file imports. That's why the extra io imports could go.
+  - It doesn't need anything newer than Rust 1.71. The pub(crate) use export is
+    the normal way to share a macro_rules! macro inside one crate, and it builds
+    on 1.71.
+
+  Things to keep in mind:
+  1. The grader may look for writeln!. Step 2 literally says to use writeln!
+     with stderr().lock(). Your macro does exactly that, but a grader skimming
+     play.rs won't see it. Add a sentence in the ReadMe saying the macro wraps
+     writeln! on the locked stream and why you made it. That turns it into a
+     design point instead of a question mark.
+  2. The name. write_error! also prints whinge WARNING: lines, so "error" here
+     means the stream, not how serious the message is. write_stderr! /
+     write_stdout! would make that obvious. write_error! / write_message! also
+     works if you prefer it. Pick one pair and use it everywhere.
+  3. Each call locks and unlocks once. That's fine for single-line warnings. It
+     matters for write_message! later: Player::speak prints the name and then
+     the line in two calls. When threads arrive, another thread's output could
+     land between them. You can fix that by putting both in one call
+     ("\n{}.\n{}"), or by holding one lock across both writes. recite stays on
+     one thread in this lab, so it isn't a real problem yet. It's still worth
+     deciding on purpose and mentioning in the ReadMe.
+
+  None of these are reasons to undo the change. Points 1 and 2 are a short
+  ReadMe note and a naming choice.
+
+✻ Brewed for 16s · done Tuesday, Nov 17 at 11:15 AM
+
+❯ lets create the writeup and just have it be a TODO list for now for things to 
+  write about, write a bullet about the write_error and write_message macros.   
+  can we also change write_error to have a pattern where it takes in a lock,    
+  and then the default pattern where it grabs the lock istelf, then we can do   
+  the same for write_message after. do write_error first                        
+
+⏺ I'll check how the Lab 2 ReadMe is laid out first, so the new writeup follows
+  the same structure.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Now the macro change. I'll add a first rule for a lock the caller already
+  holds, and have the default rule take its own lock and call that first rule.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Update(lab3client/src/lab3/declarations.rs)
+  ⎿  Added 18 lines, removed 3 lines
+      32 
+      33  pub static WHINGE_MODE: AtomicBool = AtomicBool::new(false);
+      34 
+      35 -// Write a line to standard error, the same way eprintln! does,
+         - but lock stderr first.                                        
+      35 +// Write a line to standard error, the same way eprintln! does,
+         + but with stderr locked.                                       
+      36  // If the write fails, turn the error into ERR_FAILED_TO_WRITE_
+          OUTPUT.
+      37  // The caller decides what to do with the Result, usually by ad
+          ding ?.
+      38 +//                                                             
+      39 +// There are two ways to call it:                              
+      40 +//   write_error!(lock, "format", args) writes to a stderr lock
+         + the caller already holds.                                     
+      41 +//     Use this to keep several lines together while other thre
+         +ads wait.                                                      
+      42 +//     The lock must be a mutable variable holding a StderrLock
+         +.                                                              
+      43 +//   write_error!("format", args) locks stderr just for this on
+         +e line.                                                        
+      44  macro_rules! write_error {
+      39 -    ($($arg:tt)*) => {{                                        
+      45 +    // A lock is passed in. A format string is never an identif
+         +ier, so a normal                                               
+      46 +    // call never matches this rule by mistake.                
+      47 +    ($lock:ident, $($arg:tt)*) => {{                           
+      48          use std::io::Write;
+      41 -        writeln!(std::io::stderr().lock(), $($arg)*)           
+      49 +        // The type here makes sure the lock is for stderr and 
+         +not stdout                                                     
+      50 +        let stderr_lock: &mut std::io::StderrLock = &mut $lock;
+      51 +        writeln!(stderr_lock, $($arg)*)                        
+      52              .map_err(|_| $crate::lab3::declarations::ERR_FAILED
+          _TO_WRITE_OUTPUT)
+      53      }};
+      54 +    // No lock is passed in, so take one and hand it to the rul
+         +e above                                                        
+      55 +    ($($arg:tt)*) => {{                                        
+      56 +        let mut stderr_lock = std::io::stderr().lock();        
+      57 +        $crate::lab3::declarations::write_error!(stderr_lock, $
+         +($arg)*)                                                       
+      58 +    }};                                                        
+      59  }
+      60 
+      61  // Let other modules use write_error! through a normal use stat
+          ement.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Both rules pass, and the stdout-lock case fails to compile as intended. git 
+  diff shows nothing for main.rs though it should, so I'm checking whether the
+  restore dropped the recite()? change. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Main.rs already matches your commit, so I'm writing the Lab 3 writeup now at
+  lab3/ReadMe.txt with TODO placeholders. · summary
+
+⏺ Write(ReadMe.txt)
+  ⎿  Wrote 90 lines to ReadMe.txt
+       1 ================================================================
+         ================
+       2 SECTION 1: IDENTIFICATION AND DESIGN
+       3 ================================================================
+         ================
+       4 
+       5 CSE 5402 Fall 2026 Lab 3
+       6 
+       7 Team members:
+       8 - Preston Meek: meek@wustl.edu
+     … +82 lines (ctrl+o to expand)
+
+⏺ Since the macro changed, I'm rerunning the full test set one more time.
+
+  Ran 1 shell command (ctrl+o to expand)
+⏺ write_error! now has the two forms, and the writeup is started as a TODO list
+  at lab3/ReadMe.txt. Nothing is committed.
+
+  The two forms of write_error! (in declarations.rs):
+  write_error!(lock, "format {}", x)?;   // writes to a stderr lock you already 
+  hold
+  write_error!("format {}", x)?;         // takes the lock for just this one 
+  line
+  - Rule order: the lock rule comes first. It matches $lock:ident, and a format
+    string is never an identifier, so a normal call skips it and goes to the
+    default rule. The default rule takes stderr().lock() and then calls the lock
+    rule, so the writeln! and map_err code lives in only one place.
+  - Type check: the lock rule binds the lock as &mut std::io::StderrLock, so
+    passing a stdout lock by mistake won't compile.
+  - One limit: the lock has to be a plain mut variable, like let mut lock = 
+    io::stderr().lock();. Something like self.lock won't match the rule. I noted
+    this in the macro's comment.
+
+  Checks:
+  - cargo fmt, build and clippy show no warnings.
+  - run_tests.sh passes 48 of 48, and the fuzzer passes 2050 of 2050.
+  - The closed stderr run still exits with 3.
+  - I tried both forms, including several writes on one held lock, plus the
+    wrong-type case, which failed to compile with E0308 as intended. That test
+    code was temporary and I removed it afterward.
+
+  The writeup follows Lab 2's four sections (design, building, testing, AI
+  citations). Every part to write is a TODO: line, so grep -rn TODO will find
+  them before you submit.
+
+  The step 2 entry has the bullets you asked for on write_error! and
+  write_message!. It covers what they wrap, the error code 3 behavior, why it's
+  a macro and not a function, the two forms and the type check, and two choices
+  still to explain:
+  - returning 3 even when error code 2 was already being reported
+  - where the lock is held across more than one line
+
+  Ready for write_message! when you are. It's the same pattern using stdout()
+  and StdoutLock.
+
+✻ Worked for 1m 26s · done Tuesday, Nov 17 at 11:20 AM
+
+❯ now do write_message the same way                                             
+
+⏺ I'll add write_message! next to write_error!, then replace every println! with
+  it. First, where println! is still used:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The tree is clean, so your commit covers everything so far. I'm switching the
+  print functions to return Result<(), u8> and using try_for_each on the two
+  loops so a failed write reaches main. · summary
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client/src"
+      && python3 - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿  6:use super::declarations::*;
+     7:use super::scene_fragment::SceneFragment;
+     8:use std::sync::atomic::Ordering;
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/declarations.rs +29 -1
+      58      }};
+      59  }
+      60 
+      61 -// Let other modules use write_error! through a normal use stat
+         -ement.                                                         
+      61 +// Write a line to standard output, the same way println! does,
+         + but with stdout locked.                                       
+      62 +// If the write fails, turn the error into ERR_FAILED_TO_WRITE_
+         +OUTPUT.                                                        
+      63 +// The caller decides what to do with the Result, usually by ad
+         +ding ?.                                                        
+      64 +//                                                             
+      65 +// There are two ways to call it:                              
+      66 +//   write_message!(lock, "format", args) writes to a stdout lo
+         +ck the caller already holds.                                   
+      67 +//     Use this to keep several lines together while other thre
+         +ads wait.                                                      
+      68 +//     The lock must be a mutable variable holding a StdoutLock
+         +.                                                              
+      69 +//   write_message!("format", args) locks stdout just for this 
+         +one line.                                                      
+      70 +// Like println!, write_message!() with no arguments writes an 
+         +empty line.                                                    
+      71 +macro_rules! write_message {                                   
+      72 +    // A lock is passed in. A format string is never an identif
+         +ier, so a normal                                               
+      73 +    // call never matches this rule by mistake.                
+      74 +    ($lock:ident, $($arg:tt)*) => {{                           
+      75 +        use std::io::Write;                                    
+      76 +        // The type here makes sure the lock is for stdout and 
+         +not stderr                                                     
+      77 +        let stdout_lock: &mut std::io::StdoutLock = &mut $lock;
+      78 +        writeln!(stdout_lock, $($arg)*)                        
+      79 +            .map_err(|_| $crate::lab3::declarations::ERR_FAILED
+         +_TO_WRITE_OUTPUT)                                              
+      80 +    }};                                                        
+      81 +    // No lock is passed in, so take one and hand it to the rul
+         +e above                                                        
+      82 +    ($($arg:tt)*) => {{                                        
+      83 +        let mut stdout_lock = std::io::stdout().lock();        
+      84 +        $crate::lab3::declarations::write_message!(stdout_lock,
+         + $($arg)*)                                                     
+      85 +    }};                                                        
+      86 +}                                                              
+      87 +                                                               
+      88 +// Let other modules use write_error! and write_message! throug
+         +h a normal use statement.                                      
+      89  pub(crate) use write_error;
+      90 +pub(crate) use write_message;                                  
+      91 
+      92  // Given a file name, output to a vector of Strings where each 
+          String is a trimmed line in that file.
+      93  // Return an error code if this operation fails, otherwise an e
+          mpty Ok.
+  ⎿  Updated lab3client/src/lab3/play.rs +4 -4
+      150          // since the iterator borrows for its entire duration.
+      151          for idx in FIRST_FRAGMENT_IDX..self.fragments.len() {
+      152              if idx == FIRST_FRAGMENT_IDX {
+      153 -                self.fragments[idx].enter_all();              
+      153 +                self.fragments[idx].enter_all()?;             
+      154              } else {
+      155 -                self.fragments[idx].enter(&self.fragments[idx 
+          -- NEIGHBOR_FRAGMENT_OFFSET]);                                 
+      155 +                self.fragments[idx].enter(&self.fragments[idx 
+          +- NEIGHBOR_FRAGMENT_OFFSET])?;                                
+      156              }
+      157 
+      158              self.fragments[idx].recite()?;
+      159 
+      160              if idx == self.fragments.len() - NEIGHBOR_FRAGMENT
+           _OFFSET {
+      161 -                self.fragments[idx].exit_all();               
+      161 +                self.fragments[idx].exit_all()?;              
+      162              } else {
+      163 -                self.fragments[idx].exit(&self.fragments[idx +
+          - NEIGHBOR_FRAGMENT_OFFSET]);                                  
+      163 +                self.fragments[idx].exit(&self.fragments[idx +
+          + NEIGHBOR_FRAGMENT_OFFSET])?;                                 
+      164              }
+      165          }
+      166 
+  ⎿  Updated lab3client/src/lab3/player.rs +7 -4
+       85 
+       86      // Print the player's next line and move on to the one aft
+           er it. If a different player
+       87      // spoke last, print this player's name first. Do nothing 
+           if no lines are left.
+       88 -    pub fn speak(&mut self, most_recent_speaker: &mut String) 
+          -{                                                             
+       88 +    // Return an error if a line cannot be written.           
+       89 +    pub fn speak(&mut self, most_recent_speaker: &mut String) 
+          +-> Result<(), u8> {                                           
+       90          if self.line_index >= self.lines.len() {
+       90 -            return;                                           
+       91 +            return Ok(());                                    
+       92          }
+       93 
+       94          if self.name != *most_recent_speaker {
+       94 -            println!("\n{}.", self.name);                     
+       95 +            write_message!("\n{}.", self.name)?;              
+       96              most_recent_speaker.clone_from(&self.name);
+       97          }
+       98 
+       99          let (_, line_text) = &self.lines[self.line_index];
+       99 -        println!("{}", line_text);                            
+      100 +        write_message!("{}", line_text)?;                     
+      101          self.line_index += LINE_IDX_STEP;
+      102 +                                                              
+      103 +        Ok(())                                                
+      104      }
+      105 
+      106      // Return the line number of the player's next line, or No
+           ne if no lines are left.
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +23 -18
+      195                          }
+      196                      }
+      197 
+      198 -                    self.players[idx].speak(&mut most_recent_s
+          -peaker);                                                      
+      198 +                    self.players[idx].speak(&mut most_recent_s
+          +peaker)?;                                                     
+      199                      // saturate so a line numbered usize::MAX 
+           cannot overflow
+      200                      expected_line = line.saturating_add(NEIGHB
+           OR_LINE_OFFSET);
+      201                  }
+     ...
+      221 
+      222      // Reusable across enter and enter_all
+      223      // follows_fragment is true when an earlier fragment's out
+           put precedes this one
+      224 -    fn enter_with(&self, other: &[Player], follows_fragment: b
+          -ool) {                                                        
+      224 +    // Return an error if any output cannot be written.       
+      225 +    fn enter_with(&self, other: &[Player], follows_fragment: b
+          +ool) -> Result<(), u8> {                                      
+      226          let has_title = !self.title.trim().is_empty();
+      227          let mut entering = self.players_not_in(other).peekable
+           ();
+      228 
+     ...
+      230              // a blank line separates a new scene's title from
+            the previous fragment's output,
+      231              // but the first fragment's title starts the scrip
+           t, so nothing comes before it
+      232              if follows_fragment {
+      232 -                println!();                                   
+      233 +                write_message!()?;                            
+      234              }
+      235 
+      235 -            println!("{}", self.title);                       
+      236 +            write_message!("{}", self.title)?;                
+      237 
+      238              // a blank line separates the title from the entra
+           nces (as in hamlet_act_ii_scene_1.txt)
+      239              // without entrances, speak's leading newline alre
+           ady separates it from the first line
+      240              if entering.peek().is_some() {
+      240 -                println!();                                   
+      241 +                write_message!()?;                            
+      242              }
+      243          }
+      244 
+      244 -        entering.for_each(|player| println!("[Enter {}.]", pla
+          -yer.name));                                                   
+      245 +        entering.try_for_each(|player| write_message!("[Enter 
+          +{}.]", player.name))                                          
+      246      }
+      247 
+      248      // Reusable across exit and exit_all
+     … +51 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/main.rs +5 -5
+      17  // a position that may not exist.
+      18  const FALLBACK_PROGRAM_NAME: &str = "lab3client";
+      19 
+      20 -// Print how to run the program.                               
+      21 -fn usage(program_name: &str) {                                 
+      22 -    println!("usage: {} <script_file_name> [whinge]", program_n
+         -ame);                                                          
+      20 +// Print how to run the program. Return an error if the message
+         + cannot be written.                                            
+      21 +fn usage(program_name: &str) -> Result<(), u8> {               
+      22 +    write_message!("usage: {} <script_file_name> [whinge]", pro
+         +gram_name)                                                     
+      23  }
+      24 
+      25  // Check the command line arguments. Store the script file name
+          , and turn on whinge mode
+     ...
+      38 
+      39      // if too few or too many args
+      40      if args.len() < MIN_COMMAND_LINE_ARGS || args.len() > MAX_C
+          OMMAND_LINE_ARGS {
+      41 -        usage(program_name);                                   
+      41 +        usage(program_name)?;                                  
+      42          return Err(ERR_BADLY_FORMED_COMMAND_LINE);
+      43      }
+      44 
+      45      // if the optional arg is provided and it is NOT "whinge"
+      46      if args.len() == MAX_COMMAND_LINE_ARGS && args[ARGS_IDX_WHI
+          NGE_MODE] != WHINGE_ARG {
+      47 -        usage(program_name);                                   
+      47 +        usage(program_name)?;                                  
+      48          return Err(ERR_BADLY_FORMED_COMMAND_LINE);
+      49      }
+      50 
+
+⏺ That diff is my own edit, not a change from you. Building and running the full
+  test set:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The test harness had two bugs: zsh doesn't split $args into words, and the
+  usage text embeds each lab's binary path. I'm rerunning the usage checks with
+  explicit arguments and comparing only the program name. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ write_message! is done and works the same way as write_error!. There are no
+  println! or eprintln! calls left in lab3client, and the output still matches
+  Lab 2. Nothing is committed.
+
+  The macro sits next to write_error! in declarations.rs, with the same two
+  forms:
+  write_message!(lock, "format {}", x)?;   // writes to a stdout lock you 
+  already hold
+  write_message!("format {}", x)?;         // takes the lock for just this one 
+  line
+  write_message!()?;                       // empty line, like println!()
+  The lock form binds the lock as &mut std::io::StdoutLock, so passing a stderr
+  lock won't compile.
+
+  Calls replaced (7 in total):
+  - main.rs: usage now returns Result<(), u8>, and parse_args calls
+    usage(program_name)? before returning error 1.
+  - player.rs: speak now returns Result<(), u8>.
+  - scene_fragment.rs: enter_with, exit_with, enter, enter_all, exit and
+    exit_all now return Result<(), u8>. The two for_each loops became
+    try_for_each, which stops at the first failed write. recite calls
+    speak(...)?.
+  - play.rs: recite adds ? to each enter and exit call.
+
+  I updated each changed function's summary comment to say it returns an error
+  if output can't be written.
+
+  Checks:
+  - cargo fmt, build and clippy show no warnings, and all 16 unit tests pass.
+  - run_tests.sh passes 48 of 48, and the fuzzer passes 2050 of 2050.
+  - All 50 script runs still match Lab 2's stdout, stderr and exit code.
+  - The usage message with no arguments, too many arguments, or a bad option
+    matches Lab 2 and exits with 1.
+  - With stdout sent to a closed pipe, a normal run, a usage error and a whinge
+    run all exit with 3 and print Error: 3 to stderr.
+
+  Player::speak still prints the name and the line with two separate locks.
+  Using the lock form to hold one lock across both is the decision your ReadMe
+  TODO asks you to explain, so I left it for you.
+
+✻ Worked for 1m 15s · done Tuesday, Nov 17 at 11:25 AM
+
+❯ make speak hold one lock across both writes. are there any other entry points 
+  like this where it makes sense to maintain the lock or not yet?               
+
+⏺ I'll make speak take the stdout lock once and pass it to both writes.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client" &&
+      python3 - <<'EOF'
+      p='src/lab3/player.rs'…)
+  ⎿  FMT_OK
+         Finished dev [unoptimized + debuginfo] target(s) in 0.90s
+         Finished dev [unoptimized + debuginfo] target(s) in 0.15s
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/player.rs +7 -2
+       5 
+       6  use super::declarations::*;
+       7  use std::cmp;
+       8 +use std::io;                                                   
+       9  use std::sync::atomic;
+      10 
+      11  // Index of the first line a player speaks
+     ...
+       92              return Ok(());
+       93          }
+       94 
+       95 +        // Hold one stdout lock for the name and the line, so 
+          +no other thread                                               
+       96 +        // can print between them                             
+       97 +        let mut stdout_lock = io::stdout().lock();            
+       98 +                                                              
+       99          if self.name != *most_recent_speaker {
+       95 -            write_message!("\n{}.", self.name)?;              
+      100 +            write_message!(stdout_lock, "\n{}.", self.name)?; 
+      101              most_recent_speaker.clone_from(&self.name);
+      102          }
+      103 
+      104          let (_, line_text) = &self.lines[self.line_index];
+      100 -        write_message!("{}", line_text)?;                     
+      105 +        write_message!(stdout_lock, "{}", line_text)?;        
+      106          self.line_index += LINE_IDX_STEP;
+      107 
+      108          Ok(())
+
+⏺ speak now takes one stdout lock and holds it for both the name and the line,
+  so no other thread can print in between. All tests still pass and the output
+  matches Lab 2. Nothing is committed.
+
+  // Hold one stdout lock for the name and the line, so no other thread
+  // can print between them
+  let mut stdout_lock = io::stdout().lock();
+
+  if self.name != *most_recent_speaker {
+      write_message!(stdout_lock, "\n{}.", self.name)?;
+      most_recent_speaker.clone_from(&self.name);
+  }
+
+  let (_, line_text) = &self.lines[self.line_index];
+  write_message!(stdout_lock, "{}", line_text)?;
+
+  Other places that print more than one line
+
+  enter_with and exit_with are worth doing. They are the same kind of case as
+  speak.
+  - enter_with prints a group: an optional blank line, the title, another blank
+    line, then each [Enter X.].
+  - exit_with prints a blank line, then each [Exit X.].
+  - Each is one block that should never be split, so one lock taken at the top
+    of each function fits.
+  - The try_for_each closures can borrow that lock:
+    entering.try_for_each(|player| write_message!(stdout_lock, "[Enter {}.]", 
+    player.name)).
+
+  SceneFragment::recite and Play::recite should wait for now.
+  - You could hold one lock across a whole fragment or the whole play.
+  - In Lab 3 only the main thread recites. The threads in steps 5 and 6 only run
+    prepare. So there's no other stdout writer to keep out yet, and a lock that
+    big would only make it harder to add more threads later.
+  - If you ever do it, the lock is reentrant on one thread. speak taking its own
+    lock inside a held one won't deadlock.
+
+  The stderr warnings don't need it.
+  - Every write_error! call is one complete line, and writeln! already writes a
+    whole line while holding the lock. So warnings from different threads can't
+    get mixed within a line.
+  - Holding a lock across several warnings would only group lines that don't
+    belong together.
+
+  Never hold a lock during file reading.
+  - This matters for steps 5, 6 and 13. The prepare threads mostly read files
+    and, later, network sockets.
+  - If a thread held the stderr lock in grab_trimmed_file_lines while reading,
+    every other thread waiting to whinge would stall behind that read, and the
+    threads would end up taking turns instead of running in parallel.
+  - The current per-line write_error! calls already avoid this. Keep it that
+    way.
+
+  Summary: hold one lock across a group of output lines, but never across
+  reading a file or socket. Want me to do enter_with and exit_with the same way?
+
+✻ Brewed for 43s · done Tuesday, Nov 17 at 11:44 AM
+
+❯ yes do enter_with and exit_with the same way                                  
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ A blank line needs the lock-only form of write_message!, but the lock rule
+  demands a comma, and write_message!(stdout_lock, "") would trip clippy's
+  writeln_empty_string. I'll make the arguments after the lock optional in both
+  macros. · summary
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client" &&
+      python3 - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿  FMT_OK
+         Finished dev [unoptimized + debuginfo] target(s) in 0.73s
+         Finished dev [unoptimized + debuginfo] target(s) in 0.17s
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/src/lab3/declarations.rs +6 -4
+      40  //   write_error!(lock, "format", args) writes to a stderr lock
+           the caller already holds.
+      41  //     Use this to keep several lines together while other thre
+          ads wait.
+      42  //     The lock must be a mutable variable holding a StderrLock
+          .
+      43 +//     write_error!(lock) with no format string writes an empty
+         + line.                                                         
+      44  //   write_error!("format", args) locks stderr just for this on
+          e line.
+      45  macro_rules! write_error {
+      46      // A lock is passed in. A format string is never an identif
+          ier, so a normal
+      47      // call never matches this rule by mistake.
+      47 -    ($lock:ident, $($arg:tt)*) => {{                           
+      48 +    ($lock:ident $(, $($arg:tt)*)?) => {{                      
+      49          use std::io::Write;
+      50          // The type here makes sure the lock is for stderr and 
+          not stdout
+      51          let stderr_lock: &mut std::io::StderrLock = &mut $lock;
+      51 -        writeln!(stderr_lock, $($arg)*)                        
+      52 +        writeln!(stderr_lock $(, $($arg)*)?)                   
+      53              .map_err(|_| $crate::lab3::declarations::ERR_FAILED
+          _TO_WRITE_OUTPUT)
+      54      }};
+      55      // No lock is passed in, so take one and hand it to the rul
+          e above
+     ...
+      67  //   write_message!(lock, "format", args) writes to a stdout lo
+          ck the caller already holds.
+      68  //     Use this to keep several lines together while other thre
+          ads wait.
+      69  //     The lock must be a mutable variable holding a StdoutLock
+          .
+      70 +//     write_message!(lock) with no format string writes an emp
+         +ty line.                                                       
+      71  //   write_message!("format", args) locks stdout just for this 
+          one line.
+      72  // Like println!, write_message!() with no arguments writes an 
+          empty line.
+      73  macro_rules! write_message {
+      74      // A lock is passed in. A format string is never an identif
+          ier, so a normal
+      75      // call never matches this rule by mistake.
+      74 -    ($lock:ident, $($arg:tt)*) => {{                           
+      76 +    ($lock:ident $(, $($arg:tt)*)?) => {{                      
+      77          use std::io::Write;
+      78          // The type here makes sure the lock is for stdout and 
+          not stderr
+      79          let stdout_lock: &mut std::io::StdoutLock = &mut $lock;
+      78 -        writeln!(stdout_lock, $($arg)*)                        
+      80 +        writeln!(stdout_lock $(, $($arg)*)?)                   
+      81              .map_err(|_| $crate::lab3::declarations::ERR_FAILED
+          _TO_WRITE_OUTPUT)
+      82      }};
+      83      // No lock is passed in, so take one and hand it to the rul
+          e above
+  ⎿  Updated lab3client/src/lab3/scene_fragment.rs +15 -6
+       7  use super::player::Player;
+       8  use std::cmp;
+       9  use std::collections::HashSet;
+      10 +use std::io;                                                   
+      11  use std::sync::atomic::Ordering;
+      12 
+      13  const LINE_IDX_CHARACTER_NAME: usize = 0;
+     ...
+      227          let has_title = !self.title.trim().is_empty();
+      228          let mut entering = self.players_not_in(other).peekable
+           ();
+      229 
+      230 +        // Hold one stdout lock for the title and all the entr
+          +ances, so no other                                            
+      231 +        // thread can print in the middle of them             
+      232 +        let mut stdout_lock = io::stdout().lock();            
+      233 +                                                              
+      234          if has_title {
+      235              // a blank line separates a new scene's title from
+            the previous fragment's output,
+      236              // but the first fragment's title starts the scrip
+           t, so nothing comes before it
+      237              if follows_fragment {
+      233 -                write_message!()?;                            
+      238 +                write_message!(stdout_lock)?;                 
+      239              }
+      240 
+      236 -            write_message!("{}", self.title)?;                
+      241 +            write_message!(stdout_lock, "{}", self.title)?;   
+      242 
+      243              // a blank line separates the title from the entra
+           nces (as in hamlet_act_ii_scene_1.txt)
+      244              // without entrances, speak's leading newline alre
+           ady separates it from the first line
+      245              if entering.peek().is_some() {
+      241 -                write_message!()?;                            
+      246 +                write_message!(stdout_lock)?;                 
+      247              }
+      248          }
+      249 
+      245 -        entering.try_for_each(|player| write_message!("[Enter 
+          -{}.]", player.name))                                          
+      250 +        entering.try_for_each(|player| write_message!(stdout_l
+          +ock, "[Enter {}.]", player.name))                             
+      251      }
+      252 
+      253      // Reusable across exit and exit_all
+     ...
+      255      fn exit_with(&self, other: &[Player]) -> Result<(), u8> {
+      256          let mut exiting = self.players_not_in(other).rev().pee
+           kable();
+     … +16 lines (ctrl+o to expand)
+
+⏺ enter_with and exit_with now each take one stdout lock at the top and use it
+  for every line they print. All tests still pass and the output matches Lab 2.
+  Nothing is committed.
+
+  enter_with: one lock covers the blank line before the title, the title, the
+  blank line after it, and every [Enter X.]. The try_for_each closure borrows
+  the same lock: write_message!(stdout_lock, "[Enter {}.]", player.name).
+
+  exit_with: one lock covers the blank line and every [Exit X.].
+
+  Macro change for blank lines: I made the format string optional in the lock
+  form of both macros, so write_message!(stdout_lock) writes an empty line the
+  way writeln!(lock) does. Writing write_message!(stdout_lock, "") instead would
+  trigger clippy's writeln_empty_string warning. The macro comments now
+  describe this form too.
+
+  Checks:
+  - cargo fmt, build and clippy show no warnings, and all 16 unit tests pass.
+  - run_tests.sh passes 48 of 48, and the fuzzer passes 2050 of 2050.
+  - All 50 script runs still match Lab 2's stdout, stderr and exit code.
+  - Closed pipe tests: with stdout sent to a closed pipe, runs exit with 3. With
+    stderr closed, a whinge run exits with 3. A normal run writes nothing to
+    stderr, so it still exits with 0.
+
+  That covers every place that prints a group of lines. The remaining calls are
+  single lines and take their own lock: the usage message, each write_error!
+  warning, and report(). For the ReadMe's "where the lock is held" TODO, the
+  answer is speak, enter_with and exit_with, and none of them holds the lock
+  while reading a file.
+
+✻ Brewed for 45s · done Tuesday, Nov 17 at 11:46 AM
+
+❯ add the closed pipe tests to run_tests.sh                                     
+
+⏺ I'll read how run_tests.sh structures its cases so the new ones match.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I'm adding a check_closed helper with a small Python snippet that starts the
+  program against a pipe whose read end is already closed, since | true is racy
+  and >&- would never reach the error path. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client" &&
+      python3 - <<'PYEOF'
+      p = 'run_tests.sh'…)
+  ⎿  PASS  part file is a directory
+     PASS  part file is not UTF-8
+     PASS  closed stdout: recite fails
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/run_tests.sh +75 -2
+       7  # inputs in test_inputs/.  Each case checks the exit status, th
+          e "Error: N" line
+       8  # the return wrapper prints, and what appears on standard outpu
+          t and standard
+       9  # error separately, so whinge output must reach stderr and neve
+          r stdout.  Some
+      10 -# cases also compare standard output against an expected output
+         - file.  Prints                                                 
+      11 -# PASS or FAIL for each case and exits non-zero if any case fai
+         -led.                                                           
+      10 +# cases also compare standard output against an expected output
+         + file.  The                                                    
+      11 +# last group runs the program with stdout or stderr sent to a c
+         +losed pipe, so                                                 
+      12 +# every write to that stream fails and must give error code 3. 
+         + Prints PASS or                                                
+      13 +# FAIL for each case and exits non-zero if any case failed.    
+      14  #
+      15  # Usage: sh run_tests.sh      (from the lab3client package dire
+          ctory)
+      16 
+     ...
+      104      record "$description" "$reason"
+      105  }
+      106 
+      107 +# run_closed <stream> <arguments...> - run the program in $DIR
+          + with <stream>                                                
+      108 +# (stdout or stderr) sent to a pipe whose read end is already 
+          +closed, so every                                              
+      109 +# write to it fails.  The other stream is captured as usual.  
+          +Python makes the                                              
+      110 +# pipe because the shell cannot do it reliably.  "| true" is a
+          + race, since the                                              
+      111 +# pipe can hold the output before true exits.  ">&-" closes th
+          +e stream, and Rust                                            
+      112 +# quietly treats writes to a closed stdout or stderr as succes
+          +ses.                                                          
+      113 +run_closed() {                                                
+      114 +    stream=$1                                                 
+      115 +    shift                                                     
+      116 +                                                              
+      117 +    (cd "$DIR" && python3 -c '                                
+      118 +import os, subprocess, sys                                    
+      119 +stream, argv = sys.argv[1], sys.argv[2:]                      
+      120 +read_end, write_end = os.pipe()                               
+      121 +os.close(read_end)                                            
+      122 +if stream == "stdout":                                        
+      123 +    status = subprocess.call(argv, stdout=write_end)          
+      124 +else:                                                         
+      125 +    status = subprocess.call(argv, stderr=write_end)          
+      126 +sys.exit(status)                                              
+      127 +' "$stream" "$BIN" "$@") > "$TMP/out" 2> "$TMP/err"           
+      128 +    STATUS=$?                                                 
+      129 +}                                                             
+      130 +                                                              
+      131 +# check_closed <description> <closed stream> <expected status>
+          + <open stream pattern> <arguments...>                         
+     … +54 lines (ctrl+o to expand)
+
+⏺ The program isn't at fault here: the "Line 0 is missing" warning never appears
+  during recite because the failure happens earlier, when the scene title is
+  written to the closed stdout. I'll move that check to the preparation stage,
+  before anything is sent to stdout. · summary
+
+⏺ Bash(cd "/Users/prestonmeek/Desktop/CLASS REPOS/CSE 5402/lab3/lab3client" &&
+      python3 - <<'PYEOF'
+      p = 'run_tests.sh'…)
+  ⎿  PASS  part file is not UTF-8
+     PASS  closed stdout: recite fails
+     PASS  closed stdout: usage message fails
+     … +20 lines (ctrl+o to expand)
+  ⎿  Updated lab3client/run_tests.sh +1 -1
+      269  DIR=$ROOT
+      270  check_closed "closed stdout: recite fails"                stdo
+           ut 3 "!WARNING" partial_hamlet_act_ii_script.txt
+      271  check_closed "closed stdout: usage message fails"         stdo
+           ut 3 "!usage"
+      272 -check_closed "closed stdout: whinge still reaches stderr" stdo
+          -ut 3 "^WARNING: Line 0 is missing$" partial_hamlet_act_ii_scri
+          -pt.txt whinge                                                 
+      272  check_closed "closed stderr: quiet run still recites"     stde
+           rr 0 "^\[Exit King\.\]$" partial_hamlet_act_ii_script.txt
+      273  check_closed "closed stderr: whinge fails"                stde
+           rr 3 -          partial_hamlet_act_ii_script.txt whinge
+      274 
+      275  DIR=$ROOT/test_inputs
+      276  check_closed "closed stdout: error 2 run never writes stdout"
+           stdout 2 "^ERROR: Failed to read script file" no_such_script.t
+           xt
+      277 +check_closed "closed stdout: whinge while preparing reaches st
+          +derr" stdout 3 "^WARNING: Ignoring extra tokens" extra_tokens_
+          +script.txt whinge                                             
+      278  check_closed "closed stderr: failed ERROR message wins over 2"
+            stderr 3 "!." no_such_script.txt
+      279  check_closed "closed stderr: whinge while preparing stops befo
+           re recite" stderr 3 "!." extra_tokens_script.txt whinge
+      280  check_closed "closed stderr: whinge while reciting stops recit
+           e" stderr 3 - gaps_script.txt whinge
+
+⏺ All 57 tests pass, and the earlier sed error was a stray command that changed
+  nothing. Next I'll run the script against the Lab 2 binary, which has no error
+  code 3, to confirm the new cases can fail. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+⏺ Every case returned 1, even ones that never touch the closed stream, so my
+  copy was broken. I'd left the BIN= path unquoted, and the space in "CLASS
+  REPOS" split it. Quoting it and running again:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I added 9 closed pipe cases to run_tests.sh, and they all pass. The full suite
+  is now 57 passed, 0 failed. Nothing is committed.
+
+  How it works:
+  - run_closed: starts the program with stdout or stderr sent to a pipe whose
+    read end is already closed, so every write to that stream fails. The other
+    stream is captured as usual. It uses a small inline python3 snippet, and a
+    comment in the script explains why the shell can't do this reliably.
+  - check_closed: checks the exit status. When stdout is closed it also requires
+    Error: N on stderr. It then matches a pattern against whichever stream is
+    still open.
+  - I updated the header comment of run_tests.sh to describe the new group.
+
+  The cases:
+
+  ┌──────────┬────────────────────────────────────┬────────────────────────┐
+  │ Closed   │                Case                │    Expected result     │
+  │  stream  │                                    │                        │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stdout   │ Hamlet recite                      │ 3                      │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stdout   │ usage message (no arguments)       │ 3                      │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stdout   │ missing script file, which never   │ 2, with the ERROR:     │
+  │          │ writes to stdout                   │ line on stderr         │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stdout   │ whinge while preparing             │ 3, with the warning    │
+  │          │ (extra_tokens_script.txt)          │ still on stderr        │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stderr   │ quiet Hamlet run, which never      │ 0, with full output    │
+  │          │ writes to stderr                   │ ending in [Exit King.] │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stderr   │ whinge Hamlet run                  │ 3                      │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │          │                                    │ 3, because the failed  │
+  │ stderr   │ missing script file                │ ERROR: write wins over │
+  │          │                                    │  2                     │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stderr   │ whinge while preparing             │ 3, and nothing is      │
+  │          │                                    │ recited                │
+  ├──────────┼────────────────────────────────────┼────────────────────────┤
+  │ stderr   │ whinge while reciting              │ 3                      │
+  │          │ (gaps_script.txt)                  │                        │
+  └──────────┴────────────────────────────────────┴────────────────────────┘
+
+  One case changed while I was writing these. At first I expected a closed
+  stdout whinge run of Hamlet to still show Line 0 is missing on stderr. That's
+  wrong: the title write to stdout fails first, so recite stops before the
+  warning. I replaced it with the prepare-time whinge case in the table.
+
+  Checking that the tests can fail: I ran a copy of the script against the Lab 2
+  binary. 7 of the 9 cases fail there with exit status 101, because Lab 2's
+  println! panics when a write fails. The 2 that pass are the runs that never
+  write to the closed stream, and those should behave the same in both labs. So
+  the new cases do catch the Lab 2 behavior.
+
+  gen_output.sh already runs run_tests.sh, so these cases will appear in
+  test_output.txt when you regenerate it. The ReadMe already has a "Write
+  failure tests" TODO to fill in.
+
+✻ Churned for 1m 13s · done Tuesday, Nov 17 at 2:55 PM

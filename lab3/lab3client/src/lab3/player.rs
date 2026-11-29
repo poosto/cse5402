@@ -5,6 +5,7 @@
 
 use super::declarations::*;
 use std::cmp;
+use std::io;
 use std::sync::atomic;
 
 // Index of the first line a player speaks
@@ -85,19 +86,26 @@ impl Player {
 
     // Print the player's next line and move on to the one after it. If a different player
     // spoke last, print this player's name first. Do nothing if no lines are left.
-    pub fn speak(&mut self, most_recent_speaker: &mut String) {
+    // Return an error if a line cannot be written.
+    pub fn speak(&mut self, most_recent_speaker: &mut String) -> Result<(), u8> {
         if self.line_index >= self.lines.len() {
-            return;
+            return Ok(());
         }
 
+        // Hold one stdout lock for the name and the line, so no other thread
+        // can print between them
+        let mut stdout_lock = io::stdout().lock();
+
         if self.name != *most_recent_speaker {
-            println!("\n{}.", self.name);
+            write_message!(stdout_lock, "\n{}.", self.name)?;
             most_recent_speaker.clone_from(&self.name);
         }
 
         let (_, line_text) = &self.lines[self.line_index];
-        println!("{}", line_text);
+        write_message!(stdout_lock, "{}", line_text)?;
         self.line_index += LINE_IDX_STEP;
+
+        Ok(())
     }
 
     // Return the line number of the player's next line, or None if no lines are left.
