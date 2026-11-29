@@ -8,7 +8,7 @@ use super::player::Player;
 use std::cmp;
 use std::collections::HashSet;
 use std::io;
-use std::sync::atomic::Ordering;
+use std::sync::{atomic::Ordering, Arc, Mutex};
 
 const LINE_IDX_CHARACTER_NAME: usize = 0;
 const LINE_IDX_CHARACTER_FILE: usize = 1;
@@ -21,9 +21,18 @@ const NEIGHBOR_LINE_OFFSET: usize = 1;
 
 type PlayConfig = Vec<(String, String)>;
 
+// Compare two shared players for sort_by, using Player's own ordering.
+// Return Equal if either lock fails.
+fn compare_players(a: &Arc<Mutex<Player>>, b: &Arc<Mutex<Player>>) -> cmp::Ordering {
+    match (a.lock(), b.lock()) {
+        (Ok(ref player_a), Ok(ref player_b)) => Player::cmp(player_a, player_b),
+        _ => cmp::Ordering::Equal,
+    }
+}
+
 pub struct SceneFragment {
     pub(crate) title: String,
-    players: Vec<Player>,
+    players: Vec<Arc<Mutex<Player>>>,
 }
 
 impl SceneFragment {
@@ -41,9 +50,9 @@ impl SceneFragment {
     // the players. Return an error if any part file cannot be read.
     fn process_config(&mut self, play_config: &PlayConfig) -> Result<(), u8> {
         for (character_name, character_file_name) in play_config {
-            let mut player = Player::new(character_name);
+            let player = Arc::new(Mutex::new(Player::new(character_name)));
 
-            if player.prepare(character_file_name).is_err() {
+            if player.lock_checked()?.prepare(character_file_name).is_err() {
                 write_error!(
                     "ERROR: Failed to read part file {} for character {}",
                     character_file_name,
@@ -55,7 +64,7 @@ impl SceneFragment {
             self.players.push(player);
         }
 
-        self.players.sort();
+        self.players.sort_by(compare_players);
 
         Ok(())
     }

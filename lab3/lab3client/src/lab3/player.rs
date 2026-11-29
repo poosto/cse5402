@@ -136,7 +136,7 @@ impl PartialEq for Player {
 }
 
 // Eq has no methods to write. It promises that every player is equal to itself,
-// which the PartialEq above keeps. Ord requires Eq, so sorting needs it.
+// which the PartialEq above keeps. Ord requires Eq.
 impl Eq for Player {}
 
 impl PartialOrd for Player {
@@ -147,7 +147,8 @@ impl PartialOrd for Player {
 }
 
 // Ord promises that any two players can always be ordered. PartialOrd only says
-// they sometimes can, which is why it returns an Option. Vec::sort needs Ord.
+// they sometimes can, which is why it returns an Option. compare_players in
+// scene_fragment.rs uses cmp to sort the players.
 impl Ord for Player {
     // Silent players come before players with lines. Players with lines are ordered
     // by their first line number.

@@ -56,6 +56,10 @@ TODO: Step 3. Play holds Arc<Mutex<SceneFragment>>.
 
 TODO: Step 4. SceneFragment holds Arc<Mutex<Player>>, and the custom compare
       function used with sort_by.
+      - compare_players calls Player::cmp, not Player::partial_cmp as the spec
+        says. Player implements Ord, and its partial_cmp is just Some(cmp), so
+        it never returns None. Using cmp skips a None case that cannot happen.
+        If either lock fails, it still returns Ordering::Equal as the spec says.
 
 TODO: Steps 5 and 6. Running SceneFragment::prepare and Player::prepare on
       threads, joining them, and turning errors into panics.
