@@ -6,6 +6,7 @@
 use super::declarations::*;
 use super::scene_fragment::SceneFragment;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
 // Index of the first scene fragment in the play
 const FIRST_FRAGMENT_IDX: usize = 0;
@@ -14,7 +15,7 @@ const FIRST_FRAGMENT_IDX: usize = 0;
 const NEIGHBOR_FRAGMENT_OFFSET: usize = 1;
 
 type ScriptConfig = Vec<(bool, String)>;
-type Fragments = Vec<SceneFragment>;
+type Fragments = Vec<Arc<Mutex<SceneFragment>>>;
 
 // Clippy suggests Default when new takes no parameters (new_without_default)
 #[derive(Default)]
@@ -40,12 +41,14 @@ impl Play {
             if *is_new_scene {
                 title = config_line_text.clone();
             } else {
-                let mut fragment = SceneFragment::new(&title);
+                let fragment = Arc::new(Mutex::new(SceneFragment::new(&title)));
                 title.clear();
 
-                match fragment.prepare(config_line_text) {
+                let mut fragment_guard = fragment.lock().map_err(|_| ERR_FAILED_TO_LOCK)?;
+
+                match fragment_guard.prepare(config_line_text) {
                     Err(_) => return Err(ERR_FAILED_TO_GENERATE_SCRIPT),
-                    Ok(()) => self.fragments.push(fragment),
+                    Ok(()) => self.fragments.push(Arc::clone(&fragment)),
                 }
             }
         }
@@ -131,7 +134,13 @@ impl Play {
                 )?;
                 Err(ERR_FAILED_TO_GENERATE_SCRIPT)
             }
-            Some(first) if first.title.is_empty() => {
+            Some(first)
+                if first
+                    .lock()
+                    .map_err(|_| ERR_FAILED_TO_LOCK)?
+                    .title
+                    .is_empty() =>
+            {
                 write_error!("ERROR: Script file {} must give a [scene] title before its first configuration file",
                     script_file
                 )?;
@@ -145,25 +154,37 @@ impl Play {
     // and everyone in the last fragment exits at the end. Between fragments, only players
     // who are not in both fragments enter or exit.
     // Return an error if any output cannot be written.
-    pub fn recite(&mut self) -> Result<(), u8> {
-        // Can't cleanly do a for_each because a &self.fragments[i - 1] is another borrow,
-        // since the iterator borrows for its entire duration.
-        for idx in FIRST_FRAGMENT_IDX..self.fragments.len() {
-            if idx == FIRST_FRAGMENT_IDX {
-                self.fragments[idx].enter_all()?;
-            } else {
-                self.fragments[idx].enter(&self.fragments[idx - NEIGHBOR_FRAGMENT_OFFSET])?;
-            }
+    pub fn recite(&self) -> Result<(), u8> {
+        // An iterator works here even though each step also reads a neighbor fragment.
+        // Every borrow of self.fragments is shared, and changes go through each Mutex.
+        // try_for_each stops at the first error and returns it.
+        self.fragments
+            .iter()
+            .enumerate()
+            .try_for_each(|(idx, fragment)| -> Result<(), u8> {
+                let mut fragment_guard = fragment.lock().map_err(|_| ERR_FAILED_TO_LOCK)?;
 
-            self.fragments[idx].recite()?;
+                if idx == FIRST_FRAGMENT_IDX {
+                    fragment_guard.enter_all()?;
+                } else {
+                    let neighbor_guard = self.fragments[idx - NEIGHBOR_FRAGMENT_OFFSET]
+                        .lock()
+                        .map_err(|_| ERR_FAILED_TO_LOCK)?;
+                    fragment_guard.enter(&neighbor_guard)?;
+                }
 
-            if idx == self.fragments.len() - NEIGHBOR_FRAGMENT_OFFSET {
-                self.fragments[idx].exit_all()?;
-            } else {
-                self.fragments[idx].exit(&self.fragments[idx + NEIGHBOR_FRAGMENT_OFFSET])?;
-            }
-        }
+                fragment_guard.recite()?;
 
-        Ok(())
+                if idx == self.fragments.len() - NEIGHBOR_FRAGMENT_OFFSET {
+                    fragment_guard.exit_all()?;
+                } else {
+                    let neighbor_guard = self.fragments[idx + NEIGHBOR_FRAGMENT_OFFSET]
+                        .lock()
+                        .map_err(|_| ERR_FAILED_TO_LOCK)?;
+                    fragment_guard.exit(&neighbor_guard)?;
+                }
+
+                Ok(())
+            })
     }
 }

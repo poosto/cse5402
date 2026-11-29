@@ -27,6 +27,10 @@ pub const ERR_FAILED_TO_GENERATE_SCRIPT: u8 = 2;
 // For example, the output was piped to a program that already closed.
 pub const ERR_FAILED_TO_WRITE_OUTPUT: u8 = 3;
 
+// Error code 4: A mutex could not be locked.
+// For example, a thread panicked while holding the lock, so the mutex is poisoned.
+pub const ERR_FAILED_TO_LOCK: u8 = 4;
+
 // read_line reports zero bytes read only at end of file
 pub const BYTES_READ_AT_EOF: usize = 0;
 

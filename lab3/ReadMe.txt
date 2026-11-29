@@ -54,7 +54,10 @@ TODO: Steps 7 to 12. The lab3server and lab3testclient design.
 
 TODO: Steps 13 and 14. get_buffered_reader and reading files from net: addresses.
 
-TODO: Exit codes. List all of them, now including 3.
+TODO: Exit codes. List all of them, now including 3 and 4.
+      - 4 (ERR_FAILED_TO_LOCK): a mutex could not be locked. This happens if
+        a thread panicked while holding the lock, so the mutex is poisoned.
+        Play returns it when it cannot lock a scene fragment.
 
 ================================================================================
 SECTION 2: BUILDING AND RUNNING ON THE CEC LINUX LAB MACHINES
