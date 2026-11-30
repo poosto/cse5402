@@ -365,6 +365,29 @@ check_still_serving() {
     fi
 }
 
+# check_many <description> <sequential or parallel> <count> <payload> <expected reply file>
+#
+# Send the same request from many clients.  Every reply must match the file.
+# On a failure, also show the first new server stderr line, since a reply that
+# is cut short usually means a server thread failed while sending.
+check_many() {
+    description=$1
+    shift
+
+    before=$(server_lines)
+    reason=""
+
+    if ! client "$@" 2> "$TMP/client_err"; then
+        reason="$(cat "$TMP/client_err")"
+        server_line=$(new_server_err "$before" | head -1)
+        if [ -n "$server_line" ]; then
+            reason="$reason; server said: $server_line"
+        fi
+    fi
+
+    record "$description" "$reason"
+}
+
 # Test files the live server sends.  The client's Hamlet script is used as a
 # real file a client would ask for.
 mkdir -p "$FILES/sub"
@@ -440,7 +463,7 @@ check_reply "file with no newline at the end"    'no_newline.txt\n'     "$FILES/
 check_reply "Hamlet script file"                 'script.txt\n'         "$FILES/script.txt"     -
 check_reply "binary file with every byte value"  'binary.bin\n'         "$FILES/binary.bin"     -
 check_reply "large file is sent whole"           'large.bin\n'          "$FILES/large.bin"      -
-check_reply "empty file sends nothing"           'empty.txt\n'          -                       -
+check_reply "empty file sends nothing, with a warning" 'empty.txt\n'    -                       "WARNING: File empty.txt requested by"
 check_reply "file name with a space inside"      'my file.txt\n'        "$FILES/my file.txt"    -
 check_reply "quit.txt is a file, not quit"       'quit.txt\n'           "$FILES/quit.txt"       -
 
@@ -479,12 +502,9 @@ check_still_serving "client hangs up without reading a large file"
 
 # Many clients.  Each connection gets its own thread, so they must all get the
 # whole file even when they arrive together.
-client sequential "$SEQUENTIAL_CLIENTS" 'small.txt\n' "$FILES/small.txt" 2> "$TMP/client_err"
-record "$SEQUENTIAL_CLIENTS clients one after another" "$(cat "$TMP/client_err")"
-client parallel "$PARALLEL_CLIENTS" 'script.txt\n' "$FILES/script.txt" 2> "$TMP/client_err"
-record "$PARALLEL_CLIENTS clients at once" "$(cat "$TMP/client_err")"
-client parallel "$PARALLEL_CLIENTS" 'large.bin\n' "$FILES/large.bin" 2> "$TMP/client_err"
-record "$PARALLEL_CLIENTS clients at once ask for the large file" "$(cat "$TMP/client_err")"
+check_many "$SEQUENTIAL_CLIENTS clients one after another" sequential "$SEQUENTIAL_CLIENTS" 'small.txt\n' "$FILES/small.txt"
+check_many "$PARALLEL_CLIENTS clients at once" parallel "$PARALLEL_CLIENTS" 'script.txt\n' "$FILES/script.txt"
+check_many "$PARALLEL_CLIENTS clients at once ask for the large file" parallel "$PARALLEL_CLIENTS" 'large.bin\n' "$FILES/large.bin"
 
 # quit, then the wake-up connection.  The wake-up asks for a real file, but the
 # server must stop instead of serving it.  This is a weak check.  Even without

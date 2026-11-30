@@ -105,7 +105,8 @@ impl Server {
     // Read one token from the connection and act on it. "quit" sets CANCEL_FLAG.
     // An empty token, an unsafe token, or a file that cannot be opened is reported
     // as a warning, and nothing is sent back. Any other token is a file name, and the
-    // whole file is sent back. Return an error if reading or sending fails.
+    // whole file is sent back. An empty file is also reported as a warning. Return an
+    // error if reading or sending fails.
     fn serve_connection(stream: &TcpStream, addr: SocketAddr) -> io::Result<()> {
         // &TcpStream can be read from and written to, so one stream does both jobs
         let mut reader = BufReader::new(stream);
@@ -137,6 +138,14 @@ impl Server {
                     // Read contents of file into buffer
                     let mut contents = Vec::<u8>::new();
                     file.read_to_end(&mut contents)?;
+
+                    // An empty file sends nothing back, the same as a file that cannot be
+                    // opened. Warn about it, so the two cases can be told apart.
+                    if contents.is_empty() {
+                        write_error_unchecked!(
+                            "WARNING: File {file_name} requested by {addr} is empty"
+                        );
+                    }
 
                     // Write entire buffer over stream
                     writer.write_all(&contents)?;
