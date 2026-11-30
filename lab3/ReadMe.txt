@@ -70,6 +70,39 @@ TODO: Step 4. SceneFragment holds Arc<Mutex<Player>>, and the custom compare
 
 TODO: Steps 5 and 6. Running SceneFragment::prepare and Player::prepare on
       threads, joining them, and turning errors into panics.
+      - Play::process_config spawns one thread per configuration file, and
+        SceneFragment::process_config spawns one thread per part file. Each
+        thread gets its own Arc clone and its own copy of the file name,
+        because a spawned thread cannot borrow from the function that made it.
+      - Each fragment or player is pushed into its vector before its thread is
+        spawned. So fragments stay in script order, and players tied on their
+        first line keep config file order, no matter which thread ends first.
+      - Every thread is joined before any result is checked. Results are
+        collected into a Vec first, because iterators are lazy. Checking each
+        join as it happens would stop at the first failure and leave the rest
+        of the threads running.
+      - Play turns a join error into error code 2, as if prepare had returned
+        it. SceneFragment uses expect on each join, as the spec says to unwrap,
+        so a failed player thread panics its fragment thread too.
+      - Player::prepare and SceneFragment::prepare now panic instead of
+        returning an error. They no longer return a Result. Player::prepare
+        prints its own ERROR line before it panics, because the caller can no
+        longer do it after unwrap.
+      - Behavior change from Lab 2: Lab 2 stopped at the first bad file. Now
+        every thread starts before any join, so each bad file prints its own
+        ERROR line, and these lines can come in any order.
+      - The spec asks for panic!, but a thread could also just return its
+        Result, and join would hand it back. Mention this as an alternative.
+      - Panic hook: main installs a hook with panic::set_hook. It prints the
+        panic message as one PANIC line using write_error!, under the stderr
+        lock. Rust's default panic message is written in pieces without the
+        lock. When several threads panicked at once, it split other threads'
+        ERROR lines in half. The concurrency tests found this.
+      - The hook gets the message by downcasting the payload to &str, then to
+        String. PanicInfo::message is not stable in Rust 1.71.
+      - Editor note: newer rust-analyzer shows a false E0308 error on set_hook,
+        and marks PanicInfo as deprecated (renamed PanicHookInfo in Rust 1.81).
+        The code builds with no warnings on Rust 1.71.
 
 TODO: Steps 7 to 12. The lab3server and lab3testclient design.
 
@@ -106,6 +139,26 @@ TODO: Well formed input, badly formed input, fuzzed input, mixed local and
 
 TODO: Write failure tests. Running with stderr sent to a closed pipe gives exit
       code 3.
+      - "closed stderr: whinge while preparing stops before recite" still gives
+        3, but for a new reason. The failed write now panics a prepare thread,
+        so Play returns 2. Then ReturnWrapper cannot write "Error: 2" to the
+        closed stderr, so the exit code becomes 3.
+
+TODO: Concurrency tests in run_tests.sh (steps 5 and 6).
+      - Several bad files at once: every bad part file, every bad
+        configuration file, and a mix of both must each print an ERROR line.
+      - Repeated runs: each case runs 30 times (REPEAT_RUNS). Every run must
+        give the same exit code and stdout, and the same set of ERROR and
+        WARNING lines, compared after sorting since threads print in any order.
+      - Whole lines: every stderr line must be one complete ERROR, WARNING,
+        Error or PANIC line. This found the panic hook problem above.
+      - Prepare warnings always come before recite warnings, since every
+        prepare thread is joined before recite starts.
+      - Parallel copies: 8 copies (PARALLEL_COPIES) of the program run at once
+        on the same script, and each copy's stdout must match the expected file.
+      - New input files: many_bad_parts_config.txt, many_bad_parts_script.txt,
+        many_bad_configs_script.txt, mixed_failures_script.txt, and
+        concurrent_whinge_script.txt.
 
 ================================================================================
 SECTION 4: AI USAGE AND CITATIONS

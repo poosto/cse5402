@@ -80,7 +80,7 @@ impl SceneFragment {
 
         results
             .into_iter()
-            .for_each(|res| res.expect("Thread panicked"));
+            .for_each(|res| res.expect("A player thread panicked while reading its part file"));
 
         self.players.sort_by(compare_players);
     }
