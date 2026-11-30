@@ -11,6 +11,25 @@ Team members:
 Summary
 --------------------------------------------------------------------------------
 
+The transition from Lab 1 to Lab 2 involved lots of refactoring, encapsulating
+data and state in structs rather than relying on free functions. When building
+Lab 3, though, the overall structure of the codebase remained largely the same.
+However, the codebase was modified to support safe multithreading through
+careful consideration of ownership semantics. Additionally, client-server
+interactions were introduced. Fundamentally, though, the code behaved
+practically the same, and Lab 3 is effectively a superset of Lab 2's behavior.
+
+The program reads a script file. The script file names one or more scene
+fragment configuration files, and its [scene] lines give scene titles. Each
+configuration file names the characters in that fragment and the part file that
+holds each character's numbered lines. The program reads every part file,
+recites each fragment's lines in line number order, and announces which
+characters enter and exit between fragments. Building off of Lab 2,
+script files are processed in parallel using a fork-join model. Each
+fragment configuration file is processed on its own thread, and each of 
+those spawn a thread per part file. Additionally, files can be accessed
+both locally and from a remote server.
+
 TODO: Your own summary paragraph. How you approached Lab 3 compared to Lab 2,
       and how you checked that the client still behaved like Lab 2 after each
       step.
@@ -1102,5 +1121,33 @@ Work Claude contributed, all of it reviewed and accepted by me:
 Key prompts and how the interactions fit the workflow
 --------------------------------------------------------------------------------
 
-TODO: Your key prompts and how Claude fit into your workflow, in your own words,
-      like Lab 2. Make sure it agrees with the Division of work list above.
+ -  All of the core implementation for this lab assignment was written by me.
+    I used Claude to guide me on what to implement next and to answer
+    syntax or behavior questions I had along the way, such as how
+    to pattern match on a slice and how to implement a macro properly.
+ -  The primary use of Claude was for testing my program and catching any
+    edge cases or bugs. Claude is particularly great at scanning the details
+    of an assignment (i.e., the Lab 3 instructions), finding inconsistencies,
+    developing test cases based on the requirements, discovering strange
+    edge cases, etc. I found AI to be extremely useful for this, and the
+    vast majority of my key prompts centered around this philosophy.
+ -  I followed the same approach for Lab 3 that I did for the previous labs:
+    I went through the spec step-by-step and did my best at implementing
+    what was laid out. I would then discuss with Claude if there were issues
+    with my approach, ways to improve it, etc. This allowed me to move at a
+    reasonable pace and catch tricky errors while still gaining a fundamental
+    gasp of Rust as a whole.
+ -  Claude is great at generating boilerplate, which was especially
+    nice for this lab, since there were 3 different Rust projects that had
+    somewhat similar structures.
+ -  I like using Claude/LLMs as better search engines that can give me
+    direct answers and specific feedback. I engineered my prompts such that
+    I could probe further and learn more about the intricacies of Rust,
+    like how &dyn T is actually implemented compared to inheritance in C++.
+ -  Lastly, Claude was very helpful in creating the write-up: text
+    formatting, generating a ReadMe.txt template, filling in the obvious parts,
+    leaving blank sections for my own design decisions that I needed to write,
+    fixing grammar, making sure I completed all required sections of the
+    write-up, etc. This made the assignment far more enjoyable as I was
+    able to focus on the code and have Claude help with documentation and
+    testing.
