@@ -82,7 +82,7 @@ fn run() -> Result<(), u8> {
 // panic at once it can split another thread's ERROR line in half. This mimics our write_error!
 // and write_message! macros that hold the lock.
 fn install_panic_hook() {
-    panic::set_hook(Box::new(|info: &panic::PanicInfo<'_>| {
+    panic::set_hook(Box::new(|info| {
         // The message passed to panic! is stored as the payload. panic!("text") stores
         // a &str, and panic! with format arguments stores a String.
         let payload = info.payload();
