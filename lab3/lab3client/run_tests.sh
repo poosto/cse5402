@@ -718,6 +718,13 @@ EOF
     check "net: unsafe remote name is sent nothing"     2 "!." "^ERROR: Script file ${NET}:../secret.txt is empty\$"            "${NET}:../secret.txt"
     check "net: missing remote config is empty"         2 "!." "^ERROR: Configuration file ${NET}:no_such_remote_config.txt cannot be empty\$" "$TMP/missing_remote_config_script.txt"
     check "net: missing remote part file still recites" 0 "^\[Enter Polonius.\]\$" "!ERROR" "$TMP/missing_remote_part_script.txt"
+    # The server's logger thread prints the warning a moment after the reply ends
+    checks=0
+    while ! grep -q "^WARNING: Failed to open file no_such_remote_part.txt requested by " "$TMP/server_err" \
+            && [ "$checks" -lt "$WAIT_CHECKS" ]; do
+        sleep 0.1
+        checks=$((checks + 1))
+    done
     if grep -q "^WARNING: Failed to open file no_such_remote_part.txt requested by " "$TMP/server_err"; then
         record "net: server warns about the missing part file" ""
     else

@@ -25,10 +25,10 @@ configuration file names the characters in that fragment and the part file that
 holds each character's numbered lines. The program reads every part file,
 recites each fragment's lines in line number order, and announces which
 characters enter and exit between fragments. Building off of Lab 2,
-script files are processed in parallel using a fork-join model. Each
-fragment configuration file is processed on its own thread, and each of 
-those spawn a thread per part file. Additionally, files can be accessed
-both locally and from a remote server.
+configuration and part files are read in parallel using a fork-join model. Each
+fragment configuration file is processed on its own thread, and each of those
+threads spawns a thread per part file. Additionally, files can be read both
+locally and from a remote server.
 
 This lab has three Cargo packages:
 
@@ -85,13 +85,15 @@ Control flow in lab3server:
     1. main checks for exactly one argument, the address to listen on.
        Server::open binds a TcpListener to it. main then prints
        "<program> running on <address>" to stdout.
-    2. Server::run accepts connections in a loop. Each connection is served on
-       its own thread, which reads one line and trims it.
+    2. Server::run starts one logger thread, then accepts connections in a
+       loop. Each connection is served on its own thread, which reads one line
+       and trims it.
     3. An empty token, a token that holds "/", "\", "..", or "$", or a file
        that cannot be opened is reported with a WARNING, and nothing is sent
        back. An empty file also gets a WARNING. Otherwise the whole file is
-       sent. When the thread ends, the stream is dropped, which closes the
-       connection.
+       sent. Connection threads send their WARNING lines to the logger thread
+       over a channel, and the logger prints them. When the thread ends, the
+       stream is dropped, which closes the connection.
     4. "quit" sets the CANCEL_FLAG static AtomicBool. The accept loop checks the
        flag after each accept, so the next connection (the wake-up connection)
        ends the loop, and the server exits with code 0.
@@ -183,8 +185,10 @@ lab3server
     src/lab3/declarations.rs    The server's three error codes and the three
                                 output macros, copied from the client.
 
-    src/lab3/server.rs          The Server struct, the CANCEL_FLAG static, and
-                                the code that serves one connection.
+    src/lab3/server.rs          The Server struct, the CANCEL_FLAG static, the
+                                logger thread that prints the connection
+                                warnings, and the code that serves one
+                                connection.
 
     src/lab3/return_wrapper.rs  The same ReturnWrapper as the client.
 
@@ -204,148 +208,186 @@ lab3testclient
 Design decisions
 --------------------------------------------------------------------------------
 
-      The Lab 2 code moved into lab3client/src/lab3. Hard coded 0 and 1
-      values from Lab 2 are now named consts (FIRST_FRAGMENT_IDX,
-      NEIGHBOR_FRAGMENT_OFFSET, FIRST_LINE_IDX, LINE_IDX_STEP,
-      NEIGHBOR_LINE_OFFSET), based on the Lab 2 grading feedback.
+The Lab 2 code moved into lab3client/src/lab3. Hard coded 0 and 1 values from
+Lab 2 are now named consts (FIRST_FRAGMENT_IDX, NEIGHBOR_FRAGMENT_OFFSET,
+FIRST_LINE_IDX, LINE_IDX_STEP, NEIGHBOR_LINE_OFFSET), based on the Lab 2 grading
+feedback.
 
-To hedge against the future evolution of this codebase interleaving prints,
-the println! and eprintln! macros were replaced with writeln! in order to hold
-a lock for longer than a single print statement. This new behavior was wrapped
-in two new macros: write_message! for printing and write_error! for errors.
-A macro was used instead of a function to allow format strings to be passed in.
-The pattern matching nature of macro_rules! made it easy to define these macros
-in terms of writeln!. Additionally, macros have "overloading" in the sense that
-they can handle different parameter structures. This is not true of regular functions,
-as Rust does not support function overloading. Because of this ability,
-the macros can be designed to take a lock as a parameter, or in the simple case,
-create the lock within the scope of the macro itself. Player::speak is a
-non-trivial case where the lock is held for multiple lines to decrease the overhead
-of constantly acquiring and releasing the StdoutLock, but it is not needed for correctness.
-Since writeln! can fail, if write_error! fails when trying to return an error,
-error code 3 will override the previous error code. This is the same for
-ReturnWrapper::report. In most cases, writes shouldn't fail as long
-as the standard output stream is available, so this is a safe convention.
-Lastly, write_error_unchecked! was added as a wrapper around write_error!
-where the error (if any) is ignored. This is for cases where the error cannot
-be handled, such as right before a panic or on the server's connection threads
-that are never joined.
+To hedge against the future evolution of this codebase interleaving prints, the
+println! and eprintln! macros were replaced with writeln! in order to hold a
+lock for longer than a single print statement. This new behavior was wrapped in
+two new macros: write_message! for printing and write_error! for errors. A macro
+was used instead of a function to allow format strings to be passed in. The
+pattern matching nature of macro_rules! made it easy to define these macros in
+terms of writeln!. Additionally, macros have "overloading" in the sense that
+they can handle different parameter structures. This is not true of regular
+functions, as Rust does not support function overloading. Because of this
+ability, the macros can be designed to take a lock as a parameter, or in the
+simple case, create the lock within the scope of the macro itself. Player::speak
+is a non-trivial case where the lock is held for multiple lines to decrease the
+overhead of constantly acquiring and releasing the StdoutLock, but it is not
+needed for correctness, since recite only runs on the main thread after every
+prepare thread is joined. Since writeln! can fail, if write_error! fails when
+trying to return an error, error code 3 will override the previous error code.
+This is the same for ReturnWrapper::report. In most cases, writes shouldn't fail
+as long as the standard output stream is available, so this is a safe
+convention. Lastly, write_error_unchecked! was added as a wrapper around
+write_error! where the error (if any) is ignored. This is for cases where the
+error cannot be handled, such as in the panic hook, right before a panic, or on
+the server's logger thread, which is never joined.
 
-To have ergonomic error-handling with the new Arc<Mutex<T>> wrappers added
-in Lab 3, the LockChecked extension trait was created in declarations.rs.
-It adds a lock_checked method to Mutex that maps a poisoned mutex to
-error code 4, so call sites can use ? instead of manually writing lock +
-map_err. This made higher-level logic much more ergonomic. It takes advantage
-of Rust's trait system to extend existing types, making sure to abide
-by the orphan rules. This would not be as straightforward in a language like C++.
-The compare_players method uses regular lock() because Ordering::Equal must be
-returned if either lock is poisoned.
+To have ergonomic error-handling with the new Arc<Mutex<T>> wrappers added in
+Lab 3, the LockChecked extension trait was created in declarations.rs. It adds a
+lock_checked method to Mutex that maps a poisoned mutex to error code 4, so call
+sites can use ? instead of manually writing lock + map_err. This made
+higher-level logic much more ergonomic. It takes advantage of Rust's trait
+system to extend existing types, making sure to abide by the orphan rules. This
+would not be as straightforward in a language like C++. The compare_players
+function uses regular lock() because Ordering::Equal must be returned if either
+lock is poisoned.
 
-Because Players and SceneFragments use Arc<Mutex<T>>s now, their recite
-methods do not need to take &mut self. They can take &self instead, since
-Mutex provides interior mutability. This is true of any method that needed
-to mutate the underlying objects in the Vec that were previously not wrapped in
-an Arc<Mutex<T>>.
+Because Players and SceneFragments use Arc<Mutex<T>>s now, their recite methods
+do not need to take &mut self. They can take &self instead, since Mutex provides
+interior mutability. This is true of any method that needed to mutate the
+underlying objects in the Vec that were previously not wrapped in an
+Arc<Mutex<T>>.
 
-Arc::clone is used to clone players and scene fragments so each worker
-thread owns all the data it operates on. This is done via move closures.
-Fragments are pushed into the vector *before* their thread is spawned, 
-so ordering is deterministic. If elements were pushed after the threads completed, 
-ties would effectively become random (since they are handled with a FIFO policy).
-All threads are joined before checking the results. If a single iterator chain
-joined the threads and checked for errors, it would bail out on the first error
-since iterators are lazily composed. The worker threads panic to return
-their errors to the join call site. Previously, Lab 2 stopped at the first
-bad file, but in this multithreaded implementation, the presence of a bad
-file is only known after joining all results. So, each bad file results
-in its own error statement.
+Arc::clone is used to clone the shared handle to each player and scene fragment,
+not the player or fragment itself, so each worker thread owns a handle to the
+data it operates on. The handle is moved into the thread with a move closure.
+Fragments and players are pushed into their vector *before* their thread is
+spawned, so ordering is deterministic. sort_by is stable, so players tied on
+their first line keep their vector order. If elements were pushed as their
+threads completed, ties would effectively become random, since the order would
+depend on which thread finished first. All threads are joined before checking
+the results. If a single iterator chain joined the threads and checked for
+errors, it would bail out on the first error since iterators are lazily
+composed. The worker threads panic to return their errors to the join call site.
+Previously, Lab 2 stopped at the first bad file, but in this multithreaded
+implementation, the presence of a bad file is only known after joining all
+results. So, each bad file results in its own error statement.
 
 One interesting issue I ran into was the default panic! implementation
-interleaving its output with other threads that panic at the same time.
-This is because the default implementation does *not* require a lock on
-stderr, and uses raw write() calls. This is thread-safe but *not* atomic,
-since the kernel does not guarantee all data is written at once (partial writes)
-The panic! implementation is reasonable, though, since acquiring the lock could deadlock the
-thread if it was already holding said lock. However, for the sake of correctness,
-a custom panic hook was installed that uses write_error_unchecked! to
-print without interleaved lines.
+interleaving its output with other threads that panic at the same time. This is
+because the default panic hook does *not* hold the stderr lock, and writes its
+message in several separate pieces. Each write is thread-safe, but the message
+as a whole is *not* atomic, so another thread's output can land between the
+pieces. The default behavior is reasonable, though, since a panic should always
+be reported, even if another thread is holding the stderr lock and never
+releases it. (Rust's stderr lock is reentrant, so the panicking thread itself
+could not deadlock on it.) However, for the sake of correctness, a custom panic
+hook was installed that uses write_error_unchecked! to print each panic as one
+whole line.
 
-WHINGE_MODE was changed to use Ordering::Relaxed for all stores and loads,
-since it is not acting as a synchronization primitive for reads/writes
-(versus something like an SPSC). Ordering::SeqCst was adding unnecessary
-overhead, although in the grand scheme of this program it is negligible.
-CANCEL_FLAG also uses relaxed ordering, since again, it isn't acting
-as a synchronization primitive.
+WHINGE_MODE was changed to use Ordering::Relaxed for all stores and loads, since
+it is not acting as a synchronization primitive for reads/writes (versus
+something like an SPSC). Ordering::SeqCst was adding unnecessary overhead,
+although in the grand scheme of this program it is negligible. CANCEL_FLAG also
+uses relaxed ordering, since again, it isn't acting as a synchronization
+primitive.
 
-Initially, the server explicitly shut down both the read and write
-channels of its clients' stream. This is not needed, because RAII
-handles the cleanup when the thread completes. However, on the client side,
-explicit shutdowns are required, since Shutdown::Write sends an EOF to the
-server to indicate the end of a line. Otherwise, the server would wait
-until EOF or \n, neither of which will be received (which would deadlock
-if the client was also waiting for the server's response).
+Initially, the server explicitly shut down both the read and write channels of
+its clients' stream. This is not needed, because RAII handles the cleanup when
+the thread completes. However, on the client side, explicit shutdowns are
+required, since Shutdown::Write sends an EOF to the server to indicate the end
+of the token. Otherwise, the server would wait until EOF or \n, neither of which
+will be received (which would deadlock if the client was also waiting for the
+server's response).
 
-To the client, an empty file and a missing file give the same response
-(an empty, closed stream). This is because the protocol only supports a
-raw file content response rather than any sort of status indicator. One option
-would be to extend the protocol to send a Result-like response. In this case,
-though, they are both treated as a silent character, which is allowed
-by the spec.
+To the client, an empty file and a missing file give the same response (an
+empty, closed stream). This is because the protocol only supports a raw file
+content response rather than any sort of status indicator. One option would be
+to extend the protocol to send a Result-like response. In this case, though, a
+missing remote part file is treated as a silent character, the same as an empty
+local part file. A missing remote script or configuration file still fails,
+since those are already errors when empty.
 
-The OrServerError and the OrOpenFailed extension traits mirror LockChecked
-as an ergonomic way to handle errors with minimal boilerplate.
+The OrServerError and the OrOpenFailed extension traits mirror LockChecked as an
+ergonomic way to handle errors with minimal boilerplate.
 
-Lastly, to handle the two different BufReader cases at runtime (a File or a TcpStream),
-polymorphism is achieved via Box<dyn Read>. A Box must be used because
-dyn Read is an unsized type (and BufReader requires R to be sized),
-and a &dyn Read presents lifetime issues: the object must be created in the function body, 
-so returning a raw reference to it would be a dangling reference. Slice pattern
-matching is used to elegantly extract the `net:...` formatting rules.
+Lastly, to handle the two different BufReader cases at runtime (a File or a
+TcpStream), polymorphism is achieved via Box<dyn Read>. A Box must be used
+because dyn Read is an unsized type, and a function cannot return an unsized
+value directly. A &dyn Read presents lifetime issues: the object must be created
+in the function body, so returning a raw reference to it would be a dangling
+reference. Slice pattern matching is used to elegantly extract the `net:...`
+formatting rules.
 
 --------------------------------------------------------------------------------
 Insights, observations, and questions
 --------------------------------------------------------------------------------
 
- - Similar to how I felt about Studio 12, I think the multithreaded
-   design this lab uses is overly complex. It can become very difficult
-   to reason about your code when you have Arc<Mutex<T>> all over the place.
-   Deadlocks are very easy to accidentally cause as well. While Studio 12
-   had some more complex concurrency patterns, I believe the Lab 3 spec
-   could completely remove the need for mutexes by using scoped threads,
-   since the fork-join model ensures no data is being shared across threads.
-   Using scoped threads gets around the limitation of regular threads in that
-   they require all references to have a static lifetime.
-   However, I understand the purpose of this lab is to get comfortable with common
-   multithreading patterns.
+ - Similar to how I felt about Studio 12, I think the multithreaded design this
+   lab uses is overly complex. It can become very difficult to reason about your
+   code when you have Arc<Mutex<T>> all over the place. Deadlocks are very easy
+   to accidentally cause as well. While Studio 12 had some more complex
+   concurrency patterns, I believe the Lab 3 spec could completely remove the
+   need for mutexes by using scoped threads, since the fork-join model ensures
+   no data is being shared across threads. Using scoped threads gets around the
+   limitation of regular threads in that a spawned closure must be 'static, so
+   it cannot borrow from the function that spawned it. However, I understand the
+   purpose of this lab is to get comfortable with common multithreading
+   patterns.
  - In that same vein, I think more structured concurrency would greatly benefit
    the design of this lab. Particularly, async would be extremely useful on the
-   server side for processing events. You could select! on any event out of
-   a new connection request or a shut-down signal, and handle each outcome
-   accordingly in an easy-to-read manner. Also, this would scale much better
-   for hundreds or thousands of clients, since OS threads are limited and
-   expensive compared to async tasks.
- - It makes a lot of sense that panic! does not grab the stderr lock, and
-   it's very neat that you are able to override the default panic hook with custom behavior.
- - I find it very interesting that Rust opts to use 'fat pointers' for 
-   &dyn T (type erasure): one pointer to the underlying data and one to the vtable. In C++,
-   any class with a virtual method gets a vtable pointer embedded in the object
-   itself. This lets C++ use thin pointers at the cost of every object storing
-   an extra pointer. I believe this is part of a fundamental shift in the CS world
-   going towards data-oriented design and being more conscious of memory usage,
-   since CPUs are scaling far better than memory is.
+   server side for processing events. You could select! on any event out of a
+   new connection request or a shut-down signal, and handle each outcome
+   accordingly in an easy-to-read manner. Also, this would scale much better for
+   hundreds or thousands of clients, since OS threads are limited and expensive
+   compared to async tasks.
+ - It makes a lot of sense that panic! does not grab the stderr lock, and it's
+   very neat that you are able to override the default panic hook with custom
+   behavior.
+ - I find it very interesting that Rust opts to use 'fat pointers' for &dyn T
+   (type erasure): one pointer to the underlying data and one to the vtable. In
+   C++, any class with a virtual method gets a vtable pointer embedded in the
+   object itself. This lets C++ use thin pointers at the cost of every object
+   storing an extra pointer. I believe this is part of a fundamental shift in
+   the CS world going towards data-oriented design and being more conscious of
+   memory usage, since CPUs are scaling far better than memory is.
  - Extension traits are extremely useful for adding functionality to existing
    types. It also fits beautifully with software-design principles in general,
    being able to extend a class without modifying its underlying implementation.
-   This is one of the many reasons Rust is becoming my favorite language to develop in! :)
+   This is one of the many reasons Rust is becoming my favorite language to
+   develop in! :)
 
 --------------------------------------------------------------------------------
 Extra Credit
 --------------------------------------------------------------------------------
 
-TODO: Optional. The spec offers up to 5 points for using channels. Write about
-      it here if you do it, or delete this section. One idea from development:
-      connection threads send their warnings over a std::sync::mpsc channel to
-      one logging thread, which is the only thread that writes to stderr.
+The server sends its connection warnings over a std::sync::mpsc channel.
+Server::run starts one logger thread that owns the Receiver. Each connection
+thread gets its own clone of the Sender, and sends its WARNING text instead of
+writing to stderr itself. The logger takes each message off the channel and
+prints it as one line. Its loop ends once every Sender is dropped.
+
+Before, every connection thread that had a warning took the stderr lock and held it during the write
+system call. When many clients failed at once, those threads waited in line for
+the lock, and each one stalled before it could finish its connection. Now, a
+connection thread only puts the message on the channel and moves on. Since std's mpsc channel is built on a lock-free queue, a send is a
+short queue operation that never waits for a write to finish. The logger is
+the only connection-side thread that takes the stderr lock, so it never has to
+wait for another connection thread. Lines also cannot interleave, since one
+thread prints them all. The main thread still writes its rare accept failure
+directly, so that a failed write there can still be returned as error code 3.
+
+While implementing this, I also thought about using the same MPSC design
+for the panic hook. However, this hook has strict lifetime rules and it cannot capture local variables.
+To reach a channel, the Sender would have to live in a global static. 
+However since Sender is Send but !Sync, it would need a static Mutex around it,
+which reintroduces a lock to the system.
+A panic while that Mutex is held would poison it,
+and the next panic could not be reported. The logger could also have exited or
+panicked already, and then the message would be lost. main would also have to
+join the logger before exiting, or the last panic messages could be dropped.
+A panic message is the one message that must never be lost. The client's
+threads are all joined before recite, so the client gains little from a
+channel. Writing directly under the stderr lock in the hook is simpler, and it
+cannot lose a message.
+
+The server's unit tests check the channel directly. The test keeps the
+Receiver in place of the logger, and checks that a missing file sends exactly
+one WARNING and a good file sends none.
 
 ================================================================================
 SECTION 2: BUILDING AND RUNNING ON THE CEC LINUX LAB MACHINES
@@ -470,23 +512,24 @@ SECTION 3: DEVELOPMENT AND TESTING
 Development stages
 --------------------------------------------------------------------------------
 
-The Lab 2 solution was extended to meet Lab 3's spec by following the
-directions of the new spec in order. The key stages are as follows:
+The Lab 2 solution was extended to meet Lab 3's spec by following the directions
+of the new spec in order. The key stages are as follows:
 
-  1. Moving the Lab 2 code into lab3client and replacing the hard
-         coded 0 and 1 values. All 50 script runs, with and without
-         whinge, gave the same stdout, stderr, and exit code as the Lab 2
-         binary.
-  2. Locking output through write_error! and write_message! macros that wrapped write!. 
-  3. Wrapping existing Vec elements in Arc<Mutex<T>> and adding the lock_checked
-  extension trait functionality. This was regression tested against run_tests.sh.
-  4. Adding threads, joins, and panics on top of the new synchronization primitives
-  to parallelize the script file processing.
-  5. Creating lab3server and lab3testclient using TcpListener and TcpStream
-  to transmit file contents over TCP.
-  6. Creating get_buffered_reader for a type-erased Reader, and testing
-  the complete implementation against regression, network, and fuzz tests.
-  7. Completing the final tests and runs on the CEC Linux Lab machines.
+    1. Moving the Lab 2 code into lab3client and replacing the hard coded 0 and
+       1 values. All 50 script runs, with and without whinge, gave the same
+       stdout, stderr, and exit code as the Lab 2 binary.
+    2. Locking output through the write_error! and write_message! macros, which
+       wrap writeln!.
+    3. Wrapping existing Vec elements in Arc<Mutex<T>> and adding the
+       lock_checked extension trait functionality. This was regression tested
+       against run_tests.sh.
+    4. Adding threads, joins, and panics on top of the new synchronization
+       primitives to parallelize the script file processing.
+    5. Creating lab3server and lab3testclient using TcpListener and TcpStream to
+       transmit file contents over TCP.
+    6. Creating get_buffered_reader for a type-erased Reader, and testing the
+       complete implementation against regression, network, and fuzz tests.
+    7. Completing the final tests and runs on the CEC Linux Lab machines.
 
 --------------------------------------------------------------------------------
 File formats used
@@ -532,7 +575,7 @@ Testing was done in these layers:
     3. lab3server/run_tests.sh, a suite of 68 cases. It checks the server's
        command line and exit codes, sends it requests from a Python client and
        from lab3testclient, and fuzzes it. One case runs cargo test, which
-       holds the server's 13 unit tests.
+       holds the server's 15 unit tests.
     4. lab3client/fuzz_test.py, the randomized tester from Lab 2, described
        below.
     5. Running all of the above on a CEC Linux Lab machine. The results are in
@@ -545,8 +588,8 @@ Problems that testing found, and how they were fixed:
     it. A panic hook now prints each panic as one locked PANIC line.
   - The first version of lab3testclient hung. It sent the token with no
     newline and never closed its write side, so the server's read_line kept
-    waiting. It now shuts down its write side after the token (which is effectively
-    treated as a newline).
+    waiting. It now shuts down its write side after the token, which the
+    server's read_line treats like a newline.
   - With 20 clients each asking for a 4 MB file at once, macOS sometimes ran
     out of network buffer space. The server's send failed with "No buffer
     space available (os error 55)". The server did the right thing: it warned
@@ -1027,9 +1070,10 @@ an error back. It just closes the connection, so the client reads zero lines.
 An empty remote file is not an error, so the client treats a reply with no
 bytes as an empty file. A missing remote script or configuration file still
 fails, since those are already errors when empty. A missing remote part file
-gives a character with no lines, and the play still runs. With whinge on, the
-client warns about the missing lines. The server prints a WARNING for both a
-missing file and an empty file, so the cause can be found there.
+gives a character with no lines, and the play still runs. The client prints
+nothing about it, even in whinge mode, since a character with no lines has no
+gaps to report. The server prints a WARNING for both a missing file and an
+empty file, so the cause can be found there.
 
 net: names are split on ":", so the address must be an IPv4 address or a host
 name. An IPv6 address such as ::1 holds colons and cannot be used.
@@ -1039,7 +1083,8 @@ It does not wait for connections that are still sending a file, so a large
 file being sent at that moment can be cut short. The test for "the wake-up
 connection is not served" is also weak. Even without the flag check after
 accept, the server usually exits before the wake-up connection's thread sends
-anything.
+anything. The logger thread is not joined either, so a warning that is still
+on the channel when the server exits can be lost.
 
 lab3testclient prints the reply line by line. It adds a newline to a last line
 that has none, turns "\r\n" into "\n", and fails with error code 2 on a reply
@@ -1073,11 +1118,10 @@ Citations
     included as Appendix B
     (ai_transcripts/2026-11-29-113145-lab3-threads-and-server.txt).
 
-[3] TODO: Export this chat to ai_transcripts/ and fill in its date, start time,
-    Claude Code version, and file name. For example: Anthropic, November 30,
-    2026, "Lab 3 network files, testing, and ReadMe," [Generative AI chat],
-    Claude Opus 5.5 (Claude Code v2.1.xxx), exported transcript included as
-    Appendix C (ai_transcripts/2026-11-30-HHMMSS-lab3-net-testing-readme.txt).
+[3] Anthropic, November 30, 2026, "Lab 3 network files, testing, and ReadMe,"
+    [Generative AI chat], Claude Opus 5.5 (Claude Code v2.1.333), exported
+    transcript included as Appendix C
+    (ai_transcripts/2026-11-30-110000-lab3-net-testing-readme.txt).
 
 Code carried over from Lab 2 that Claude helped with (run_tests.sh,
 fuzz_test.py, gen_output.sh, the test_inputs files, and the unit tests) is
@@ -1092,9 +1136,9 @@ Arc<Mutex<...>> changes and compare_players, the Server struct and its open
 and run methods, the server and test client main functions,
 get_buffered_reader, and the design decisions recorded in Section 1.
 
-Everything Claude contributed below was designed, reviewed, and accepted
-by me. Claude helped speed up the implementation process and resolve syntax errors
-in an efficient manner.
+Everything Claude contributed below was designed, reviewed, and accepted by me.
+Claude helped speed up the implementation process and resolve syntax errors in
+an efficient manner.
 
 -   Setting up lab3client from the Lab 2 code, and replacing the hard coded 0
     and 1 values with named consts from the Lab 2 grading feedback [1].
@@ -1116,6 +1160,9 @@ in an efficient manner.
     explicit shutdown so RAII closes the stream (at my direction), the
     write_error_unchecked! macro, the comments and usage message in main, and
     the empty file WARNING [2], [3].
+-   The extra credit mpsc logger thread in the server, its two unit tests, the
+    test script changes that wait for its output, and its ReadMe section, at
+    my direction [3].
 -   In the test client: printing an ERROR line with the reason for each
     failure, then the OrServerError extension trait for it at my direction,
     comments, and a variable rename [3].
@@ -1152,7 +1199,7 @@ Key prompts and how the interactions fit the workflow
     what was laid out. I would then discuss with Claude if there were issues
     with my approach, ways to improve it, etc. This allowed me to move at a
     reasonable pace and catch tricky errors while still gaining a fundamental
-    gasp of Rust as a whole.
+    grasp of Rust as a whole.
  -  Claude is great at generating boilerplate, which was especially
     nice for this lab, since there were 3 different Rust projects that had
     somewhat similar structures.

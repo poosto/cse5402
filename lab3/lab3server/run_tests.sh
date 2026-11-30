@@ -366,8 +366,9 @@ new_server_err() {
 # Send one request to the live server.  The reply must match the expected file
 # byte for byte, or be empty.  With "-" for stderr, the server must print
 # nothing new on stderr.  Otherwise the given text must appear in a new stderr
-# line.  The server prints its warning before it closes the connection, so the
-# line is already there when the reply ends.
+# line.  Connection threads send their warnings to the server's logger thread,
+# which prints them a moment later, so this waits up to WAIT_CHECKS tenths of a
+# second for the line.
 check_reply() {
     description=$1
     payload=$2
@@ -378,6 +379,15 @@ check_reply() {
     client send "$payload" "$TMP/reply" 2> "$TMP/client_err"
     client_status=$?
     new_server_err "$before" > "$TMP/new_err"
+
+    if [ "$err_text" != - ]; then
+        checks=0
+        while ! grep -q -F -- "$err_text" "$TMP/new_err" && [ "$checks" -lt "$WAIT_CHECKS" ]; do
+            sleep 0.1
+            checks=$((checks + 1))
+            new_server_err "$before" > "$TMP/new_err"
+        done
+    fi
     reason=""
 
     if [ "$client_status" -ne 0 ]; then

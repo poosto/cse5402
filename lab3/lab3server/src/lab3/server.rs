@@ -8,6 +8,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Sender};
 
 // A token containing any of these could name a file outside the current directory,
 // so it is rejected without opening anything.
@@ -16,6 +17,30 @@ const DANGEROUS_SUBSTRINGS: &[&str] = &["\\", "/", "..", "$"];
 // Set to true when a client sends "quit", so the server stops accepting connections.
 // Every connection thread must be able to set it, so it is a static atomic and not a field.
 static CANCEL_FLAG: AtomicBool = AtomicBool::new(false);
+
+// Send one WARNING line to the logger thread, which prints it to stderr.
+// send only fails if the logger thread is gone, and then there is nowhere left to
+// report the warning, so the result is ignored.
+fn log_warning(log: &Sender<String>, message: String) {
+    let _ = log.send(message);
+}
+
+// Start the logger thread and return the Sender that connection threads use to reach
+// it. The logger is the only thread that prints connection warnings. It receives each
+// message from the channel and writes it as one line. The loop ends once every Sender
+// is dropped. Nothing joins the logger, the same as the connection threads, so a
+// failed write cannot be reported anywhere and is ignored.
+fn spawn_logger() -> Sender<String> {
+    let (log, messages) = mpsc::channel::<String>();
+
+    std::thread::spawn(move || {
+        for message in messages {
+            write_error_unchecked!("{message}");
+        }
+    });
+
+    log
+}
 
 // A server that is either closed (no listener yet) or open and listening on an address.
 // Clippy suggests Default when new takes no parameters (new_without_default)
@@ -55,10 +80,14 @@ impl Server {
     }
 
     // Accept connections and handle each one on its own thread, until a client sends
-    // "quit" or the server has no listener. A failed accept only prints a warning, so
-    // one bad connection does not stop the server. Return an error if a warning
-    // cannot be written.
+    // "quit" or the server has no listener. Connection threads send their warnings to
+    // one logger thread over a channel, instead of each one locking stderr. A failed
+    // accept only prints a warning, so one bad connection does not stop the server.
+    // That warning is written here directly, so a failed write can still be returned
+    // as an error.
     pub fn run(&self) -> Result<(), u8> {
+        let log = spawn_logger();
+
         while !CANCEL_FLAG.load(Ordering::Relaxed) {
             let Some(ref listener) = self.listener else {
                 break;
@@ -86,10 +115,15 @@ impl Server {
                     // the thread and dropped when the thread ends, which closes the
                     // connection, so the client sees the end of the file it asked for,
                     // or sees that nothing is coming. Nothing joins this thread, so it
-                    // reports its own errors as warnings.
+                    // sends its errors to the logger as warnings, using its own clone
+                    // of the Sender.
+                    let log = log.clone();
                     std::thread::spawn(move || {
-                        if let Err(e) = Self::serve_connection(&stream, addr) {
-                            write_error_unchecked!("WARNING: Connection from {addr} failed ({e})");
+                        if let Err(e) = Self::serve_connection(&stream, addr, &log) {
+                            log_warning(
+                                &log,
+                                format!("WARNING: Connection from {addr} failed ({e})"),
+                            );
                         }
                     });
                 }
@@ -102,9 +136,14 @@ impl Server {
     // Read one token from the connection and act on it. "quit" sets CANCEL_FLAG.
     // An empty token, an unsafe token, or a file that cannot be opened is reported
     // as a warning, and nothing is sent back. Any other token is a file name, and the
-    // whole file is sent back. An empty file is also reported as a warning. Return an
-    // error if reading or sending fails.
-    fn serve_connection(stream: &TcpStream, addr: SocketAddr) -> io::Result<()> {
+    // whole file is sent back. An empty file is also reported as a warning. Warnings
+    // go to the logger thread through log. Return an error if reading or sending
+    // fails.
+    fn serve_connection(
+        stream: &TcpStream,
+        addr: SocketAddr,
+        log: &Sender<String>,
+    ) -> io::Result<()> {
         // &TcpStream can be read from and written to, so one stream does both jobs
         let mut reader = BufReader::new(stream);
         let mut writer = stream;
@@ -112,42 +151,49 @@ impl Server {
         let mut line = String::new();
         reader.read_line(&mut line)?;
 
-        // Nothing joins this thread, so the warnings below cannot report a failed write
         match line.trim() {
             "" => {
-                write_error_unchecked!("WARNING: Connection from {addr} sent no file name");
+                log_warning(
+                    log,
+                    format!("WARNING: Connection from {addr} sent no file name"),
+                );
             }
             "quit" => {
                 CANCEL_FLAG.store(true, Ordering::Relaxed);
             }
             token if DANGEROUS_SUBSTRINGS.iter().any(|sub| token.contains(sub)) => {
-                write_error_unchecked!(
-                    "WARNING: Rejected file name \"{token}\" from {addr}, since it could reach files outside the current directory"
+                log_warning(
+                    log,
+                    format!("WARNING: Rejected file name \"{token}\" from {addr}, since it could reach files outside the current directory"),
                 );
             }
-            file_name => match File::open(file_name) {
-                Err(e) => {
-                    write_error_unchecked!(
-                        "WARNING: Failed to open file {file_name} requested by {addr} ({e})"
+            file_name => {
+                match File::open(file_name) {
+                    Err(e) => {
+                        log_warning(
+                        log,
+                        format!("WARNING: Failed to open file {file_name} requested by {addr} ({e})"),
                     );
-                }
-                Ok(mut file) => {
-                    // Read contents of file into buffer
-                    let mut contents = Vec::<u8>::new();
-                    file.read_to_end(&mut contents)?;
-
-                    // An empty file sends nothing back, the same as a file that cannot be
-                    // opened. Warn about it, so the two cases can be told apart.
-                    if contents.is_empty() {
-                        write_error_unchecked!(
-                            "WARNING: File {file_name} requested by {addr} is empty"
-                        );
                     }
+                    Ok(mut file) => {
+                        // Read contents of file into buffer
+                        let mut contents = Vec::<u8>::new();
+                        file.read_to_end(&mut contents)?;
 
-                    // Write entire buffer over stream
-                    writer.write_all(&contents)?;
+                        // An empty file sends nothing back, the same as a file that cannot be
+                        // opened. Warn about it, so the two cases can be told apart.
+                        if contents.is_empty() {
+                            log_warning(
+                                log,
+                                format!("WARNING: File {file_name} requested by {addr} is empty"),
+                            );
+                        }
+
+                        // Write entire buffer over stream
+                        writer.write_all(&contents)?;
+                    }
                 }
-            },
+            }
         }
 
         Ok(())
@@ -242,21 +288,32 @@ mod tests {
     // A file name that does not exist in the package directory
     const MISSING_FILE: &str = "no_such_file_for_server_tests.txt";
 
+    // A failed open sends exactly this many warnings, and this is the index of the first
+    const ONE_WARNING: usize = 1;
+    const FIRST_WARNING: usize = 0;
+
     // Connect a client to a fresh listener and run serve_connection on the server side
     // in its own thread, the way run does. The server side is dropped when that thread
     // ends, which closes the connection. Send the request bytes, close the client's
     // write side so the server sees the end of the request, and return everything the
     // server sent back before it closed the connection.
     fn exchange(request: &[u8]) -> Vec<u8> {
+        exchange_logged(request).0
+    }
+
+    // Like exchange, but also return every warning the connection sent to the logger.
+    // The test plays the logger's part by keeping the Receiver.
+    fn exchange_logged(request: &[u8]) -> (Vec<u8>, Vec<String>) {
         let listener = TcpListener::bind(ANY_FREE_PORT_ADDR).unwrap();
         let addr = listener.local_addr().unwrap();
         let mut client = TcpStream::connect(addr).unwrap();
         let (server_side, client_addr) = listener.accept().unwrap();
+        let (log, warnings) = mpsc::channel::<String>();
 
         // Some requests make serve_connection return an error on purpose, such as a
         // directory name, so its result is not checked here. The response is.
         let server_thread = thread::spawn(move || {
-            let _ = Server::serve_connection(&server_side, client_addr);
+            let _ = Server::serve_connection(&server_side, client_addr, &log);
         });
 
         client.write_all(request).unwrap();
@@ -266,7 +323,9 @@ mod tests {
         client.read_to_end(&mut response).unwrap();
         server_thread.join().unwrap();
 
-        response
+        // The thread has ended, so its Sender is dropped and this collects every
+        // warning it sent, then stops.
+        (response, warnings.iter().collect())
     }
 
     // A file name gets the whole file back.
@@ -318,6 +377,27 @@ mod tests {
     #[test]
     fn empty_request_sends_nothing() {
         assert!(exchange(b"").is_empty());
+    }
+
+    // A missing file sends exactly one WARNING to the logger, naming the file.
+    #[test]
+    fn missing_file_logs_one_warning() {
+        let request = format!("{MISSING_FILE}\n");
+        let (response, warnings) = exchange_logged(request.as_bytes());
+
+        assert!(response.is_empty());
+        assert_eq!(warnings.len(), ONE_WARNING);
+        assert!(warnings[FIRST_WARNING].starts_with("WARNING: Failed to open file"));
+        assert!(warnings[FIRST_WARNING].contains(MISSING_FILE));
+    }
+
+    // A file that is sent normally sends no warnings to the logger.
+    #[test]
+    fn good_file_logs_nothing() {
+        let request = format!("{EXISTING_FILE}\n");
+        let (_, warnings) = exchange_logged(request.as_bytes());
+
+        assert!(warnings.is_empty());
     }
 
     // Every unsafe pattern is rejected, even when the file it names would exist.
