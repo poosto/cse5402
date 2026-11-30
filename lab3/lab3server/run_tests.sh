@@ -585,8 +585,8 @@ else
     record "stdout holds only the startup line" ""
 fi
 
-if grep -v -q "^WARNING: " "$TMP/server_err"; then
-    record "every stderr line is a whole WARNING" "$(grep -v "^WARNING: " "$TMP/server_err" | head -1)"
+if grep -a -v -q "^WARNING: " "$TMP/server_err"; then
+    record "every stderr line is a whole WARNING" "$(grep -a -v "^WARNING: " "$TMP/server_err" | head -1)"
 else
     record "every stderr line is a whole WARNING" ""
 fi
@@ -703,7 +703,10 @@ else
     record "test client: closed stdout gives code 3" ""
 fi
 
-# The fuzzer: random tokens must never stop or confuse the server.
+# The fuzzer: random tokens must never stop or confuse the server.  Some
+# tokens hold a NUL byte, and the server's WARNING repeats the token, so the
+# checks use grep -a.  Without it, GNU grep on Linux treats the log as binary
+# and can split a line at the NUL.
 before=$(server_lines)
 client fuzz "$FUZZ_REQUESTS" "$FUZZ_SEED" "$FILES" 2> "$TMP/client_err"
 fuzz_status=$?
@@ -712,8 +715,8 @@ if [ "$fuzz_status" -ne 0 ]; then
     record "fuzz: $FUZZ_REQUESTS random tokens" "$(cat "$TMP/client_err")"
 elif ! kill -0 "$SERVER_PID" 2> /dev/null; then
     record "fuzz: $FUZZ_REQUESTS random tokens" "server exited"
-elif grep -v -q "^WARNING: " "$TMP/new_err"; then
-    record "fuzz: $FUZZ_REQUESTS random tokens" "stderr line is not a whole WARNING: $(grep -v "^WARNING: " "$TMP/new_err" | head -1)"
+elif grep -a -v -q "^WARNING: " "$TMP/new_err"; then
+    record "fuzz: $FUZZ_REQUESTS random tokens" "stderr line is not a whole WARNING: $(grep -a -v "^WARNING: " "$TMP/new_err" | head -1)"
 else
     record "fuzz: $FUZZ_REQUESTS random tokens" ""
 fi
