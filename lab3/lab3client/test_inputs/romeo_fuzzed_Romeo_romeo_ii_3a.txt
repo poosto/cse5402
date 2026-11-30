@@ -1,0 +1,6 @@
+4 	 Good morrow, father.
+-4 A negative line number.
+999999999999999999999999999999 Too big for usize.
+2.5 A decimal line number.
+9 	 That last is true; the sweeter rest was mine.
+notanumber This line has no line number.

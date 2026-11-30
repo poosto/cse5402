@@ -1,0 +1,14 @@
+1 But, soft! what light through yonder window breaks?  
+notanumber This line has no line number.
+2 	 It is the east, and Juliet is the sun.
+ 10  O, that she knew she were!
+7 Her vestal livery is but sick and green
+	8	And none but fools do wear it; cast it off.  
+4 	 Who is already sick and pale with grief,
+999999999999999999999999999999 Too big for usize.
+ 5	That thou her maid art far more fair than she:
+ 0 	 He jests at scars that never felt a wound.  
+	9 	 It is my lady, O, it is my love!	
+3  Arise, fair sun, and kill the envious moon,
+2.5 A decimal line number.
+6 	 Be not her maid, since she is envious;

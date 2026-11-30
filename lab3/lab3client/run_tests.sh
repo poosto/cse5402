@@ -389,6 +389,45 @@ check "Macbeth: lines out of order are sorted"  0 "^A friend\.$"         "!." ma
 check "Macbeth: silent character enters"        0 "^\[Enter Servant\.\]$" -   macbeth_script.txt
 check "Macbeth: silent character never speaks"  0 "!^Servant\.$"         -   macbeth_script.txt
 
+# A third play, Romeo and Juliet Act II Scenes II and III: three fragments over
+# two scenes.  Romeo stays on stage through all three, Juliet enters and exits,
+# and Laurence enters in the new scene.  Line numbers start at 0, so even with
+# whinge the clean version prints no warnings.
+check_output "Romeo and Juliet: three fragments over two scenes" test_inputs/expected_romeo.txt romeo_script.txt
+check "Romeo and Juliet: clean files are quiet with whinge" 0 - "!." romeo_script.txt whinge
+
+# The same play, fuzzed: every part file is shuffled, and the files hold extra
+# tokens, junk lines, bad line numbers, extra whitespace and tabs, blank lines,
+# a bare [scene] line, and CRLF endings in one file.  The recited play must be
+# exactly the clean one, with or without whinge.
+check_output "fuzzed Romeo and Juliet recites the clean play"       test_inputs/expected_romeo.txt romeo_fuzzed_script.txt
+check_output "fuzzed Romeo and Juliet with whinge, same stdout"     test_inputs/expected_romeo.txt romeo_fuzzed_script.txt whinge
+check "fuzzed Romeo and Juliet is quiet without whinge"             0 - "!." romeo_fuzzed_script.txt
+
+# Number of WARNING lines the fuzzed play must give: 3 bad configuration lines,
+# 1 script line with extra tokens, 1 bare [scene] line, and 14 bad part lines
+ROMEO_FUZZED_WARNINGS=19
+
+run romeo_fuzzed_script.txt whinge
+romeo_warnings=$(grep -c "^WARNING: " "$TMP/err")
+if [ "$romeo_warnings" -ne "$ROMEO_FUZZED_WARNINGS" ]; then
+    record "fuzzed Romeo and Juliet whinges once per bad line" "expected $ROMEO_FUZZED_WARNINGS WARNING lines but saw $romeo_warnings"
+elif ! whole_lines "$TMP/err"; then
+    record "fuzzed Romeo and Juliet whinges once per bad line" "a stderr line is not a whole message"
+else
+    record "fuzzed Romeo and Juliet whinges once per bad line" ""
+fi
+check "fuzzed Romeo and Juliet: negative line number" 0 - "^WARNING: Skipping Romeo's line because its first token \"-4\" does not represent a valid usize value$" romeo_fuzzed_script.txt whinge
+check "fuzzed Romeo and Juliet: extra tokens kept"    0 - "^WARNING: Configuration line \"Romeo romeo_fuzzed_Romeo_romeo_ii_2b.txt extra tokens here\" has 5 tokens, expected 2$" romeo_fuzzed_script.txt whinge
+check_repeated "repeated fuzzed Romeo and Juliet runs give the same output" 0 romeo_fuzzed_script.txt whinge
+
+# The same play with lines removed from three shuffled part files.  The recited
+# play is the clean one minus exactly those lines, and whinge reports each gap.
+check_output "Romeo and Juliet with lines removed" test_inputs/expected_romeo_gaps.txt romeo_gaps_script.txt
+check "removed lines whinge as one range"        0 - "^WARNING: Lines 6 to 8 are missing$" romeo_gaps_script.txt whinge
+check "a removed single line whinges"            0 - "^WARNING: Line 13 is missing$"       romeo_gaps_script.txt whinge
+check "a removed line in the second scene whinges" 0 - "^WARNING: Line 2 is missing$"      romeo_gaps_script.txt whinge
+
 # Formatting tolerance.
 check "blank lines, tabs and extra spaces"      0 "^Spaced Out Title$"   "!." whitespace_script.txt
 check "CRLF script and configuration"           0 "^Sentinel\.$"         "!." crlf_script.txt
@@ -579,7 +618,7 @@ def write(name, new_lines):
     with open(os.path.join(folder, name), "w") as f:
         f.write("\n".join(new_lines) + "\n")
 
-for script in ["partial_hamlet_act_ii_script.txt", "macbeth_script.txt"]:
+for script in ["partial_hamlet_act_ii_script.txt", "macbeth_script.txt", "romeo_script.txt"]:
     new_lines = []
     for line in lines(script):
         if line.strip() and not line.startswith("[scene]"):
@@ -625,6 +664,8 @@ EOF
     check_same "net: file name containing a colon"           "$TMP/local_hamlet_out" -  "${NET}:colon:script.txt"
     DIR=$ROOT/test_inputs
     check_same "net: second play, all remote"                "$TMP/local_macbeth_out" - "${NET}:remote_macbeth_script.txt"
+    check_same "net: Romeo and Juliet, all remote"           "$ROOT/test_inputs/expected_romeo.txt" - "${NET}:remote_romeo_script.txt"
+    check_same "net: fuzzed Romeo and Juliet script is remote" "$ROOT/test_inputs/expected_romeo.txt" - "${NET}:romeo_fuzzed_script.txt"
     DIR=$ROOT
 
     # Several copies of the program read the whole play from one server at once.

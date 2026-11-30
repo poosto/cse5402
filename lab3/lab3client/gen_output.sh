@@ -5,7 +5,8 @@
 # Builds the program, then runs it over a representative set of inputs and
 # captures everything into test_output.txt: the provided Hamlet script (with
 # whinge mode's stderr captured on its own, to show it never reaches stdout),
-# characters exiting and re-entering across fragments, a second play, the
+# characters exiting and re-entering across fragments, a second play, a third
+# play with its fuzzed and gaps versions, the
 # fuzzed inputs with and without whinge mode, one failure per kind of error
 # with its exit status, remote files read from a live lab3server through
 # net: names (with lab3testclient asking for a file and then sending "quit"),
@@ -84,6 +85,15 @@ trap 'rm -f "$SERVER_LOG"' EXIT
 
     emit 'cd test_inputs && cargo run -q macbeth_script.txt' \
          in_inputs cargo run -q macbeth_script.txt
+
+    emit 'cd test_inputs && cargo run -q romeo_script.txt      (a third play, new for Lab 3)' \
+         in_inputs cargo run -q romeo_script.txt
+
+    emit 'cd test_inputs && cargo run -q romeo_fuzzed_script.txt whinge 2>&1 > /dev/null   (stderr only, stdout matches romeo_script.txt)' \
+         in_inputs stderr_only cargo run -q romeo_fuzzed_script.txt whinge
+
+    emit 'cd test_inputs && cargo run -q romeo_gaps_script.txt whinge 2>&1 > /dev/null   (stderr only)' \
+         in_inputs stderr_only cargo run -q romeo_gaps_script.txt whinge
 
     emit 'cd test_inputs && cargo run -q fuzz_script.txt whinge' \
          in_inputs cargo run -q fuzz_script.txt whinge

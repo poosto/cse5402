@@ -1,0 +1,10 @@
+
+[scene]
+[scene]   Romeo and   Juliet ACT II Scene II	Capulet's orchard   by William Shakespeare  
+   romeo_fuzzed_romeo_ii_2a_config.txt   
+
+romeo_fuzzed_romeo_ii_2b_config.txt trailing tokens
+  	 
+[scene] Romeo and Juliet ACT II Scene III Friar Laurence's cell by William Shakespeare
+romeo_fuzzed_romeo_ii_3a_config.txt
+

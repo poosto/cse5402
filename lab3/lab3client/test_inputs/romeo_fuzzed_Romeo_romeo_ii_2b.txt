@@ -1,0 +1,11 @@
+24	Henceforth I never will be Romeo.
+2.5 A decimal line number.
+9 Shall I hear more, or shall I speak at this?	
+ 4 	 As is a winged messenger of heaven.
+notanumber This line has no line number.
+	22  I take thee at thy word:	
+ 1	She speaks:	
+ 3 	 As glorious to this night, being o'er my head	
+	2  O, speak again, bright angel! for thou art
+	23 	 Call me but love, and I'll be new baptized;	
+17
