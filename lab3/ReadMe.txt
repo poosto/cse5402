@@ -115,6 +115,10 @@ TODO: Steps 5 and 6. Running SceneFragment::prepare and Player::prepare on
 TODO: Steps 7 to 12. The lab3server and lab3testclient design.
 
 TODO: Steps 13 and 14. get_buffered_reader and reading files from net: addresses.
+      - Where it lives: the spec says to add get_buffered_reader to
+        script_gen.rs. That file was removed in Lab 2, when the Lab 2 spec
+        moved grab_trimmed_file_lines to declarations.rs. So get_buffered_reader
+        is in declarations.rs, next to the function that uses it.
 
 TODO: Exit codes. List all of them, now including 3 and 4.
       - 4 (ERR_FAILED_TO_LOCK): a mutex could not be locked. This happens if

@@ -4,8 +4,8 @@
 // This allows for clean reuse and modularity.
 
 use std::fs::File;
-use std::io::BufRead;
-use std::io::BufReader;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
@@ -158,6 +158,34 @@ pub fn grab_trimmed_file_lines(file_name: &str, file_lines: &mut Vec<String>) ->
                     Ok(_) => file_lines.push(file_line.trim().to_string()),
                 }
             }
+        }
+    }
+}
+
+pub fn get_buffered_reader(path: &str) -> Result<BufReader<Box<dyn Read>>, u8> {
+    match path.trim().split(":").collect::<Vec<_>>().as_slice() {
+        ["net", ip, port, path @ ..] => {
+            let port = port
+                .parse::<u16>()
+                .map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+
+            let mut stream =
+                TcpStream::connect((*ip, port)).map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+
+            // Send the file over the stream, then EOF
+            let path = path.join(":");
+            stream
+                .write_all(path.as_bytes())
+                .map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+            stream
+                .shutdown(Shutdown::Write)
+                .map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+
+            Ok(BufReader::new(Box::new(stream)))
+        }
+        _ => {
+            let file = File::open(path).map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+            Ok(BufReader::new(Box::new(file)))
         }
     }
 }
