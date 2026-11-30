@@ -97,7 +97,7 @@ fn install_panic_hook() {
 
         // A panic hook cannot report an error, and the thread is already panicking,
         // so the result of the write is ignored.
-        let _ = write_error!("PANIC: {}", message);
+        write_error_unchecked!("PANIC: {}", message);
     }));
 }
 

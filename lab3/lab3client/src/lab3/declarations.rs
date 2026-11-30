@@ -93,8 +93,20 @@ macro_rules! write_message {
     }};
 }
 
-// Let other modules use write_error! and write_message! through a normal use statement.
+// Write a line to standard error with write_error!, but ignore whether the write worked.
+// Use this only where a failed write cannot be reported anywhere. For example, in a panic
+// hook, or in a thread that nothing joins. Everywhere else, use write_error! with ? so a
+// failed write becomes ERR_FAILED_TO_WRITE_OUTPUT. Takes the same arguments as write_error!.
+macro_rules! write_error_unchecked {
+    ($($arg:tt)*) => {{
+        let _ = $crate::lab3::declarations::write_error!($($arg)*);
+    }};
+}
+
+// Let other modules use write_error!, write_error_unchecked!, and write_message! through a
+// normal use statement.
 pub(crate) use write_error;
+pub(crate) use write_error_unchecked;
 pub(crate) use write_message;
 
 // Adds lock_checked to Mutex, so every caller handles a failed lock the same way.

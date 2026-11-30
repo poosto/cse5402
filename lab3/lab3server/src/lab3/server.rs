@@ -3,7 +3,7 @@
 // Define the Server struct. A server listens on an address, and for each connection it
 // reads one file name and sends that file's contents back.
 
-use super::declarations::{write_error, ERR_FAILED_TO_OPEN_SERVER};
+use super::declarations::{write_error, write_error_unchecked, ERR_FAILED_TO_OPEN_SERVER};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
@@ -82,27 +82,24 @@ impl Server {
                         break;
                     }
 
-                    // Nothing joins this thread, so it reports its own errors
-                    std::thread::spawn(move || Self::handle_connection(stream, addr));
+                    // Answer the connection on its own thread, then close it. Nothing
+                    // joins this thread, so it reports its own errors as warnings.
+                    std::thread::spawn(move || {
+                        if let Err(e) = Self::serve_connection(&stream, addr) {
+                            write_error_unchecked!("WARNING: Connection from {addr} failed ({e})");
+                        }
+
+                        // Close both directions, so the client sees the end of the file
+                        // it asked for, or sees that nothing is coming. This can fail if
+                        // the client already closed the connection, and then there is
+                        // nothing left to close, so the result is ignored.
+                        let _ = stream.shutdown(Shutdown::Both);
+                    });
                 }
             }
         }
 
         Ok(())
-    }
-
-    // Answer one connection on its own thread, then close it. Nothing joins this thread,
-    // so an error from serve_connection is printed here as a warning instead of returned.
-    fn handle_connection(stream: TcpStream, addr: SocketAddr) {
-        if let Err(e) = Self::serve_connection(&stream, addr) {
-            // The thread is about to end, so there is nowhere to report a failed write
-            let _ = write_error!("WARNING: Connection from {addr} failed ({e})");
-        }
-
-        // Close both directions, so the client sees the end of the file it asked for, or
-        // sees that nothing is coming. This can fail if the client already closed the
-        // connection, and then there is nothing left to close, so the result is ignored.
-        let _ = stream.shutdown(Shutdown::Both);
     }
 
     // Read one token from the connection and act on it. "quit" sets CANCEL_FLAG.
@@ -117,23 +114,22 @@ impl Server {
         let mut line = String::new();
         reader.read_line(&mut line)?;
 
-        // Nothing can be returned to the client's thread, so a failed warning write
-        // below is ignored
+        // Nothing joins this thread, so the warnings below cannot report a failed write
         match line.trim() {
             "" => {
-                let _ = write_error!("WARNING: Connection from {addr} sent no file name");
+                write_error_unchecked!("WARNING: Connection from {addr} sent no file name");
             }
             "quit" => {
                 CANCEL_FLAG.store(true, Ordering::Relaxed);
             }
             token if DANGEROUS_SUBSTRINGS.iter().any(|sub| token.contains(sub)) => {
-                let _ = write_error!(
+                write_error_unchecked!(
                     "WARNING: Rejected file name \"{token}\" from {addr}, since it could reach files outside the current directory"
                 );
             }
             file_name => match File::open(file_name) {
                 Err(e) => {
-                    let _ = write_error!(
+                    write_error_unchecked!(
                         "WARNING: Failed to open file {file_name} requested by {addr} ({e})"
                     );
                 }
@@ -239,8 +235,9 @@ mod tests {
     // A file name that does not exist in the package directory
     const MISSING_FILE: &str = "no_such_file_for_server_tests.txt";
 
-    // Connect a client to a fresh listener and run handle_connection on the server side
-    // in its own thread, the way run does. Send the request bytes, close the client's
+    // Connect a client to a fresh listener and run serve_connection on the server side
+    // in its own thread, the way run does. The server side is dropped when that thread
+    // ends, which closes the connection. Send the request bytes, close the client's
     // write side so the server sees the end of the request, and return everything the
     // server sent back before it closed the connection.
     fn exchange(request: &[u8]) -> Vec<u8> {
@@ -249,8 +246,11 @@ mod tests {
         let mut client = TcpStream::connect(addr).unwrap();
         let (server_side, client_addr) = listener.accept().unwrap();
 
-        let server_thread =
-            thread::spawn(move || Server::handle_connection(server_side, client_addr));
+        // Some requests make serve_connection return an error on purpose, such as a
+        // directory name, so its result is not checked here. The response is.
+        let server_thread = thread::spawn(move || {
+            let _ = Server::serve_connection(&server_side, client_addr);
+        });
 
         client.write_all(request).unwrap();
         client.shutdown(Shutdown::Write).unwrap();

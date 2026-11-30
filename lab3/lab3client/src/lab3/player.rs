@@ -36,7 +36,7 @@ impl Player {
     fn report_failed_part_file(&self, part_file_name: &str) {
         // The caller panics right after this, so the joining thread still sees the
         // failure even if this write fails. That is why the result is ignored.
-        let _ = write_error!(
+        write_error_unchecked!(
             "ERROR: Failed to read part file {} for character {}",
             part_file_name,
             self.name

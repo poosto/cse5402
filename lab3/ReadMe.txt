@@ -41,6 +41,14 @@ TODO: Step 2. The write_error! and write_message! macros.
         ReturnWrapper::report.
       - Explain where the lock is held across more than one line (for example
         Player::speak printing the name and then the line) and why.
+      - write_error_unchecked! calls write_error! and ignores the result. It
+        replaces the "let _ = write_error!(...)" pattern. It is only used where
+        a failed write cannot be reported anywhere: the client's panic hook,
+        Player::report_failed_part_file (the thread panics right after), and
+        the server's connection threads (nothing joins them). Everywhere else,
+        write_error! with ? is still used, so a failed write gives error code 3.
+        Explain why a named macro is better than a bare "let _ =": it makes the
+        choice to ignore the error easy to see and easy to search for.
 
 TODO: Step 3. Play holds Arc<Mutex<SceneFragment>>.
       - The LockChecked extension trait in declarations.rs adds lock_checked
