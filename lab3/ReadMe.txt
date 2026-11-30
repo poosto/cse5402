@@ -313,6 +313,8 @@ Insights, observations, and questions
    had some more complex concurrency patterns, I believe the Lab 3 spec
    could completely remove the need for mutexes by using scoped threads,
    since the fork-join model ensures no data is being shared across threads.
+   Using scoped threads gets around the limitation of regular threads in that
+   they require all references to have a static lifetime.
    However, I understand the purpose of this lab is to get comfortable with common
    multithreading patterns.
  - In that same vein, I think more structured concurrency would greatly benefit
@@ -322,8 +324,10 @@ Insights, observations, and questions
    accordingly in an easy-to-read manner. Also, this would scale much better
    for hundreds or thousands of clients, since OS threads are limited and
    expensive compared to async tasks.
+ - It makes a lot of sense that panic! does not grab the stderr lock, and
+   it's very neat that you are able to override the default panic hook with custom behavior.
  - I find it very interesting that Rust opts to use 'fat pointers' for 
-   &dyn T: one pointer to the underlying data and one to the vtable. In C++,
+   &dyn T (type erasure): one pointer to the underlying data and one to the vtable. In C++,
    any class with a virtual method gets a vtable pointer embedded in the object
    itself. This lets C++ use thin pointers at the cost of every object storing
    an extra pointer. I believe this is part of a fundamental shift in the CS world
@@ -466,24 +470,23 @@ SECTION 3: DEVELOPMENT AND TESTING
 Development stages
 --------------------------------------------------------------------------------
 
-TODO: Each stage and how it was checked against Lab 2's output. An outline
-      from the commit history:
-      1. Step 1: moving the Lab 2 code into lab3client and replacing the hard
-         coded 0 and 1 values. All 50 hand-made script runs, with and without
+The Lab 2 solution was extended to meet Lab 3's spec by following the
+directions of the new spec in order. The key stages are as follows:
+
+  1. Moving the Lab 2 code into lab3client and replacing the hard
+         coded 0 and 1 values. All 50 script runs, with and without
          whinge, gave the same stdout, stderr, and exit code as the Lab 2
          binary.
-      2. Step 2: locked output through write_error! and write_message!, and
-         error code 3, with the closed pipe tests.
-      3. Steps 3 and 4: Arc<Mutex<...>>, lock_checked, and compare_players.
-         run_tests.sh stayed fully passing after each step.
-      4. Steps 5 and 6: threads, joins, panics, and the panic hook, with the
-         new concurrency tests.
-      5. Steps 7 to 12: lab3server and lab3testclient, with the server's unit
-         tests and run_tests.sh.
-      6. Steps 13 and 14: get_buffered_reader and net: names, tested against a
-         live server.
-      7. Steps 15 to 19: the network tests, the test client and fuzz tests for
-         the server, and the final runs on the CEC machines.
+  2. Locking output through write_error! and write_message! macros that wrapped write!. 
+  3. Wrapping existing Vec elements in Arc<Mutex<T>> and adding the lock_checked
+  extension trait functionality. This was regression tested against run_tests.sh.
+  4. Adding threads, joins, and panics on top of the new synchronization primitives
+  to parallelize the script file processing.
+  5. Creating lab3server and lab3testclient using TcpListener and TcpStream
+  to transmit file contents over TCP.
+  6. Creating get_buffered_reader for a type-erased Reader, and testing
+  the complete implementation against regression, network, and fuzz tests.
+  7. Completing the final tests and runs on the CEC Linux Lab machines.
 
 --------------------------------------------------------------------------------
 File formats used
@@ -515,8 +518,6 @@ is not a file it will send.
 Testing
 --------------------------------------------------------------------------------
 
-TODO: A short summary of your testing approach, in your own words.
-
 Testing was done in these layers:
 
     1. Running the provided Hamlet files, and every Lab 2 input, after each
@@ -544,7 +545,8 @@ Problems that testing found, and how they were fixed:
     it. A panic hook now prints each panic as one locked PANIC line.
   - The first version of lab3testclient hung. It sent the token with no
     newline and never closed its write side, so the server's read_line kept
-    waiting. It now shuts down its write side after the token.
+    waiting. It now shuts down its write side after the token (which is effectively
+    treated as a newline).
   - With 20 clients each asking for a 4 MB file at once, macOS sometimes ran
     out of network buffer space. The server's send failed with "No buffer
     space available (os error 55)". The server did the right thing: it warned
