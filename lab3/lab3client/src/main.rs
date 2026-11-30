@@ -56,7 +56,7 @@ fn parse_args(script_file_name: &mut String) -> Result<(), u8> {
     // if "whinge" is provided (arg is already validated above)
     if args.len() == MAX_COMMAND_LINE_ARGS {
         debug_assert!(args[ARGS_IDX_WHINGE_MODE] == WHINGE_ARG);
-        WHINGE_MODE.store(true, Ordering::SeqCst);
+        WHINGE_MODE.store(true, Ordering::Relaxed);
     }
 
     Ok(())

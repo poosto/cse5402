@@ -80,7 +80,7 @@ impl Play {
     fn add_config(config_line: &str, script_config: &mut ScriptConfig) -> Result<(), u8> {
         let words: Vec<&str> = config_line.split_whitespace().collect();
 
-        let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+        let whinge = WHINGE_MODE.load(Ordering::Relaxed);
         const SCENE_DIRECTIVE: &str = "[scene]";
 
         match words.as_slice() {

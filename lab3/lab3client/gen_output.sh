@@ -7,7 +7,9 @@
 # whinge mode's stderr captured on its own, to show it never reaches stdout),
 # characters exiting and re-entering across fragments, a second play, the
 # fuzzed inputs with and without whinge mode, one failure per kind of error
-# with its exit status, the full regression suite, and a fuzzer run.  Each
+# with its exit status, remote files read from a live lab3server through
+# net: names (with lab3testclient asking for a file and then sending "quit"),
+# the full regression suite, and a fuzzer run.  Each
 # section is labeled with the command that produced it, and a non-zero exit
 # status is recorded beneath the output it came from.
 #
@@ -48,6 +50,23 @@ stderr_only() {
 }
 
 cargo build -q || exit 1
+(cd ../lab3server && cargo build -q) || exit 1
+(cd ../lab3testclient && cargo build -q) || exit 1
+
+SERVER_BIN=../../lab3server/target/debug/lab3server
+TEST_CLIENT_BIN=../lab3testclient/target/debug/lab3testclient
+
+# A free port for the server, so it never clashes with one already running
+NET_PORT=$(python3 -I -c '
+import socket
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    print(s.getsockname()[1])
+')
+NET_ADDR=127.0.0.1:$NET_PORT
+NET=net:$NET_ADDR
+SERVER_LOG=$(mktemp) || exit 1
+trap 'rm -f "$SERVER_LOG"' EXIT
 
 {
     printf '================================================================\n'
@@ -95,6 +114,39 @@ cargo build -q || exit 1
 
     emit 'cd test_inputs && cargo run -q junk_config_script.txt whinge' \
          in_inputs cargo run -q junk_config_script.txt whinge
+
+    # A server in test_inputs/, so it can send the hand-made files.  The
+    # client runs there too, so the local files a remote script names are found.
+    (cd test_inputs && exec "$SERVER_BIN" "$NET_ADDR") > "$SERVER_LOG" 2>&1 &
+    server_pid=$!
+    sleep 1
+
+    emit "cd test_inputs && cargo run -q ${NET}:macbeth_script.txt      (remote script, local config and parts)" \
+         in_inputs cargo run -q "${NET}:macbeth_script.txt"
+
+    emit "cargo run -q net:127.0.0.1:notaport:x.txt whinge" \
+         cargo run -q net:127.0.0.1:notaport:x.txt whinge
+
+    emit "cargo run -q ${NET} whinge" \
+         cargo run -q "${NET}" whinge
+
+    emit "cargo run -q ${NET}:no_such_script.txt      (the server sends nothing back)" \
+         cargo run -q "${NET}:no_such_script.txt"
+
+    emit "../lab3testclient/target/debug/lab3testclient ${NET_ADDR} macbeth_ii_1_config.txt" \
+         "$TEST_CLIENT_BIN" "$NET_ADDR" macbeth_ii_1_config.txt
+
+    emit "../lab3testclient/target/debug/lab3testclient ${NET_ADDR} quit" \
+         "$TEST_CLIENT_BIN" "$NET_ADDR" quit
+
+    wait "$server_pid"
+    server_status=$?
+    printf '\n$ lab3server %s      (its stdout and stderr from the runs above)\n' "$NET_ADDR"
+    printf -- '----------------------------------------------------------------\n'
+    cat "$SERVER_LOG"
+    if [ "$server_status" -ne 0 ]; then
+        printf '(exit status %d)\n' "$server_status"
+    fi
 
     emit 'sh run_tests.sh' \
          sh run_tests.sh

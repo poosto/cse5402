@@ -145,7 +145,7 @@ pub fn grab_trimmed_file_lines(file_name: &str, file_lines: &mut Vec<String>) ->
 
                 match reader.read_line(&mut line) {
                     Err(e) => {
-                        if WHINGE_MODE.load(Ordering::SeqCst) {
+                        if WHINGE_MODE.load(Ordering::Relaxed) {
                             write_error!(
                                 "WARNING: Failed to read a line from file {} ({})",
                                 file_name,
@@ -167,7 +167,7 @@ pub fn grab_trimmed_file_lines(file_name: &str, file_lines: &mut Vec<String>) ->
 // Return ERR_FAILED_TO_GENERATE_SCRIPT, or ERR_FAILED_TO_WRITE_OUTPUT if the warning
 // cannot be written, like the rest of the program does.
 fn open_failed(message: String) -> u8 {
-    if WHINGE_MODE.load(Ordering::SeqCst) && write_error!("WARNING: {message}").is_err() {
+    if WHINGE_MODE.load(Ordering::Relaxed) && write_error!("WARNING: {message}").is_err() {
         return ERR_FAILED_TO_WRITE_OUTPUT;
     }
 

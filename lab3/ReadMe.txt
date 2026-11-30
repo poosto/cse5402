@@ -111,14 +111,34 @@ TODO: Steps 5 and 6. Running SceneFragment::prepare and Player::prepare on
       - Editor note: newer rust-analyzer shows a false E0308 error on set_hook,
         and marks PanicInfo as deprecated (renamed PanicHookInfo in Rust 1.81).
         The code builds with no warnings on Rust 1.71.
+      - WHINGE_MODE uses Ordering::Relaxed for every load and store. main
+        stores it once, before any thread is spawned. thread::spawn makes sure
+        a new thread sees everything written before the spawn. So every thread
+        sees the right value, and a stronger ordering like SeqCst would add
+        nothing. No other data depends on the flag. It was SeqCst before. It
+        was changed to Relaxed to match the server.
 
 TODO: Steps 7 to 12. The lab3server and lab3testclient design.
+      - CANCEL_FLAG also uses Ordering::Relaxed. It is the only shared value in
+        the server, and no other data is guarded by it. Relaxed still makes sure
+        the "quit" store is seen by the accept loop soon. The wake-up connection
+        only needs the flag to be seen eventually, and the test client waits
+        one second before it connects.
 
 TODO: Steps 13 and 14. get_buffered_reader and reading files from net: addresses.
       - Where it lives: the spec says to add get_buffered_reader to
         script_gen.rs. That file was removed in Lab 2, when the Lab 2 spec
         moved grab_trimmed_file_lines to declarations.rs. So get_buffered_reader
         is in declarations.rs, next to the function that uses it.
+      - A missing remote file looks the same as an empty one. The server cannot
+        send an error back. It just closes the connection, so the client reads
+        zero lines. An empty remote file is not an error, so the client treats
+        a reply with no bytes as an empty file. A missing remote script or
+        configuration file still fails, since those are already errors when
+        empty. A missing remote part file gives a character with no lines, and
+        the play still runs. With whinge on, the client warns about the missing
+        lines. The server prints a WARNING for both a missing file and an empty
+        file, so the cause can be found there.
 
 TODO: Exit codes. List all of them, now including 3 and 4.
       - 4 (ERR_FAILED_TO_LOCK): a mutex could not be locked. This happens if

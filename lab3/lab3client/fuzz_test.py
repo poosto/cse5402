@@ -18,7 +18,9 @@ invariants:
   I5  whinge output goes only to stderr, never stdout; without whinge, stderr
       is empty on success
   I6  with whinge, the number of WARNING lines matches the model
-  I7  the program is deterministic for identical input
+  I7  the program is deterministic for identical input: the same stdout and
+      exit status, and the same stderr lines in any order, since threads
+      print them in any order
 
 Before the random cases, the model is also checked against the provided Hamlet
 script and the hand-made inputs in test_inputs/, so a model bug shows up there.
@@ -270,7 +272,10 @@ def check(workdir, script_file, whinge):
         q = run(workdir, script_file, whinge)
     except subprocess.TimeoutExpired:
         return "TIMEOUT on the repeat run (I2)"
-    if q.stdout != p.stdout or q.stderr != p.stderr or q.returncode != p.returncode:
+    # Threads print their stderr lines in any order, so stderr is compared as a
+    # sorted list of lines. stdout and the exit status must match exactly.
+    if (q.stdout != p.stdout or q.returncode != p.returncode
+            or sorted(q.stderr.splitlines()) != sorted(p.stderr.splitlines())):
         return "nondeterministic output (I7)"
     return None
 

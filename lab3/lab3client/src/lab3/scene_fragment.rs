@@ -91,7 +91,7 @@ impl SceneFragment {
     // its character was already listed. Return an error if a warning cannot be written.
     fn add_config(config_line: &str, play_config: &mut PlayConfig) -> Result<(), u8> {
         let words: Vec<&str> = config_line.split_whitespace().collect();
-        let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+        let whinge = WHINGE_MODE.load(Ordering::Relaxed);
 
         if words.len() != LINE_TOKEN_COUNT && whinge {
             write_error!(
@@ -179,7 +179,7 @@ impl SceneFragment {
     pub fn recite(&self) -> Result<(), u8> {
         let mut expected_line = FIRST_LINE_NUMBER;
         let mut most_recent_speaker = String::new();
-        let whinge = WHINGE_MODE.load(Ordering::SeqCst);
+        let whinge = WHINGE_MODE.load(Ordering::Relaxed);
 
         loop {
             // Lock every player first, so a lock error is returned instead of skipped.

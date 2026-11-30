@@ -79,7 +79,7 @@ impl Player {
         if let Some((first_token, rest)) = line.split_once(char::is_whitespace) {
             match first_token.parse::<usize>() {
                 Err(_) => {
-                    if WHINGE_MODE.load(atomic::Ordering::SeqCst) {
+                    if WHINGE_MODE.load(atomic::Ordering::Relaxed) {
                         write_error!("WARNING: Skipping {}'s line because its first token \"{}\" does not represent a valid usize value", self.name, first_token)?;
                     }
                 }
@@ -87,7 +87,7 @@ impl Player {
                     self.lines.push((line_number, rest.trim().to_string()));
                 }
             }
-        } else if WHINGE_MODE.load(atomic::Ordering::SeqCst) {
+        } else if WHINGE_MODE.load(atomic::Ordering::Relaxed) {
             // no whitespace at all means the line holds a single token, so it cannot
             // carry both a line number and the text the character speaks
             write_error!(

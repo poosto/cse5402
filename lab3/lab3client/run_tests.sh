@@ -15,6 +15,14 @@
 # by another thread, and several copies of the program can run at once.  Prints
 # PASS or FAIL for each case and exits non-zero if any case failed.
 #
+# The network group builds lab3server and lab3testclient from the sibling
+# packages, starts a server on a free port in a folder of copies of the test
+# files, and reads files through net:IP:PORT:file_name names.  Remote and mixed
+# runs must give exactly the same output as the local runs.  Bad net: names,
+# missing remote files, and an unreachable server are each checked for their
+# exit status and their messages.  The test client's "quit" then stops the
+# server.  This group needs python3, which also writes the remote copies.
+#
 # Usage: sh run_tests.sh      (from the lab3client package directory)
 
 ROOT=$(pwd)
@@ -27,7 +35,8 @@ FAILURES=0
 DIR=$ROOT
 
 TMP=$(mktemp -d) || exit 1
-trap 'rm -rf "$TMP"' EXIT
+SERVER_PID=""
+trap 'if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2> /dev/null; fi; rm -rf "$TMP"' EXIT
 CR=$(printf '\r')
 
 # record <description> <failure reason, or empty for a pass>
@@ -466,6 +475,239 @@ check_closed "closed stdout: whinge while preparing reaches stderr" stdout 3 "^W
 check_closed "closed stderr: failed ERROR message wins over 2" stderr 3 "!." no_such_script.txt
 check_closed "closed stderr: whinge while preparing stops before recite" stderr 3 "!." extra_tokens_script.txt whinge
 check_closed "closed stderr: whinge while reciting stops recite" stderr 3 - gaps_script.txt whinge
+
+printf '\n'
+
+# Network files (steps 13 and 14).  Every case below reads some or all of its
+# files from a live lab3server through net:IP:PORT:file_name names.
+SERVER_BIN=$ROOT/../lab3server/target/debug/lab3server
+TEST_CLIENT_BIN=$ROOT/../lab3testclient/target/debug/lab3testclient
+
+# Number of 0.1 second checks while waiting for the server to start or exit
+WAIT_CHECKS=50
+
+# Number of copies of the program that read remote files at the same time
+NET_PARALLEL_COPIES=8
+
+# free_port - print a port that nothing is listening on right now
+free_port() {
+    python3 -I -c '
+import socket
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    print(s.getsockname()[1])
+'
+}
+
+# check_same <description> <expected stdout file> <expected stderr file, or "-"> <arguments...>
+#
+# Run the program in $DIR.  It must succeed, and its stdout must match the
+# expected file exactly.  If a stderr file is given, the ERROR and WARNING
+# lines must match it as a sorted set, since threads print them in any order.
+check_same() {
+    description=$1
+    expected_out=$2
+    expected_err=$3
+    shift 3
+
+    run "$@"
+    reason=""
+
+    if [ "$STATUS" -ne 0 ]; then
+        reason="expected exit status 0 but saw $STATUS: $(head -1 "$TMP/err")"
+    elif ! cmp -s "$expected_out" "$TMP/out"; then
+        reason="stdout differs from the local run"
+    elif [ "$expected_err" != - ]; then
+        message_lines "$TMP/err" > "$TMP/net_err"
+        if ! cmp -s "$expected_err" "$TMP/net_err"; then
+            reason="ERROR and WARNING lines differ from the local run"
+        fi
+    fi
+
+    record "$description" "$reason"
+}
+
+# The server's folder holds copies of every test file.  The remote_ copies
+# below name their files with net: names, so a whole play can come from the
+# server.  A copy named with a colon checks that a file name may contain one.
+NET_FILES=$TMP/net_files
+mkdir -p "$NET_FILES"
+cp "$ROOT"/*.txt "$NET_FILES"/
+find "$ROOT/test_inputs" -maxdepth 1 -type f -exec cp {} "$NET_FILES"/ \;
+cp "$ROOT/partial_hamlet_act_ii_script.txt" "$NET_FILES/colon:script.txt"
+
+(cd "$ROOT/../lab3server" && cargo build -q) && (cd "$ROOT/../lab3testclient" && cargo build -q)
+net_build_status=$?
+
+NET_PORT=$(free_port)
+NET_ADDR=127.0.0.1:$NET_PORT
+NET=net:$NET_ADDR
+
+if [ "$net_build_status" -ne 0 ]; then
+    record "network group: build lab3server and lab3testclient" "cargo build failed"
+else
+    (cd "$NET_FILES" && exec "$SERVER_BIN" "$NET_ADDR") > "$TMP/server_out" 2> "$TMP/server_err" &
+    SERVER_PID=$!
+
+    checks=0
+    while ! grep -q "running on $NET_ADDR\$" "$TMP/server_out" 2> /dev/null; do
+        checks=$((checks + 1))
+        if [ "$checks" -gt "$WAIT_CHECKS" ]; then
+            break
+        fi
+        sleep 0.1
+    done
+
+    if grep -q "running on $NET_ADDR\$" "$TMP/server_out"; then
+        record "network group: server started on $NET_ADDR" ""
+    else
+        record "network group: server started on $NET_ADDR" "no startup line: $(head -1 "$TMP/server_err")"
+    fi
+
+    # Write the remote copies.  In a remote_ script, every configuration file
+    # name becomes a net: name.  In a remote_ configuration file, every part
+    # file name does too.
+    python3 -I - "$NET_FILES" "$NET" << 'EOF'
+import os, sys
+folder, net = sys.argv[1], sys.argv[2]
+
+def lines(name):
+    with open(os.path.join(folder, name)) as f:
+        return f.read().splitlines()
+
+def write(name, new_lines):
+    with open(os.path.join(folder, name), "w") as f:
+        f.write("\n".join(new_lines) + "\n")
+
+for script in ["partial_hamlet_act_ii_script.txt", "macbeth_script.txt"]:
+    new_lines = []
+    for line in lines(script):
+        if line.strip() and not line.startswith("[scene]"):
+            config = line.strip()
+            parts = []
+            for part_line in lines(config):
+                tokens = part_line.split()
+                if len(tokens) == 2:
+                    part_line = "%s %s:%s" % (tokens[0], net, tokens[1])
+                parts.append(part_line)
+            write("remote_" + config, parts)
+            line = "%s:remote_%s" % (net, config)
+        new_lines.append(line)
+    write("remote_" + script, new_lines)
+EOF
+
+    # A local script whose first configuration file is remote.  That file
+    # names local part files, which the client then reads from its own folder.
+    sed "s|^hamlet_ii_1a_config.txt\$|${NET}:hamlet_ii_1a_config.txt|" \
+        "$ROOT/partial_hamlet_act_ii_script.txt" > "$TMP/mixed_script.txt"
+    printf 'Polonius %s:no_such_remote_part.txt\n' "$NET" > "$NET_FILES/missing_remote_part_config.txt"
+    printf '[scene] Remote part file test\n%s:missing_remote_part_config.txt\n' "$NET" \
+        > "$TMP/missing_remote_part_script.txt"
+    printf '[scene] Remote configuration file test\n%s:no_such_remote_config.txt\n' "$NET" \
+        > "$TMP/missing_remote_config_script.txt"
+
+    # The local runs that the remote runs must match.
+    DIR=$ROOT
+    run partial_hamlet_act_ii_script.txt
+    cp "$TMP/out" "$TMP/local_hamlet_out"
+    run partial_hamlet_act_ii_script.txt whinge
+    message_lines "$TMP/err" > "$TMP/local_hamlet_err"
+    DIR=$ROOT/test_inputs
+    run macbeth_script.txt
+    cp "$TMP/out" "$TMP/local_macbeth_out"
+
+    # Well formed remote input: the output must match the local run exactly.
+    DIR=$ROOT
+    check_same "net: script, configs and parts all remote"   "$TMP/local_hamlet_out" -  "${NET}:remote_partial_hamlet_act_ii_script.txt"
+    check_same "net: all remote with whinge, same warnings"  "$TMP/local_hamlet_out" "$TMP/local_hamlet_err" "${NET}:remote_partial_hamlet_act_ii_script.txt" whinge
+    check_same "net: remote script, local configs and parts" "$TMP/local_hamlet_out" -  "${NET}:partial_hamlet_act_ii_script.txt"
+    check_same "net: local script, one remote config"        "$TMP/local_hamlet_out" -  "$TMP/mixed_script.txt"
+    check_same "net: file name containing a colon"           "$TMP/local_hamlet_out" -  "${NET}:colon:script.txt"
+    DIR=$ROOT/test_inputs
+    check_same "net: second play, all remote"                "$TMP/local_macbeth_out" - "${NET}:remote_macbeth_script.txt"
+    DIR=$ROOT
+
+    # Several copies of the program read the whole play from one server at once.
+    copy=1
+    while [ "$copy" -le "$NET_PARALLEL_COPIES" ]; do
+        ("$BIN" "${NET}:remote_partial_hamlet_act_ii_script.txt" > "$TMP/net_parallel_out_$copy" 2> /dev/null
+         echo $? > "$TMP/net_parallel_status_$copy") &
+        copy=$((copy + 1))
+    done
+    copy=1
+    while [ "$copy" -le "$NET_PARALLEL_COPIES" ]; do
+        while [ ! -s "$TMP/net_parallel_status_$copy" ]; do
+            sleep 0.1
+        done
+        copy=$((copy + 1))
+    done
+
+    reason=""
+    copy=1
+    while [ "$copy" -le "$NET_PARALLEL_COPIES" ]; do
+        if [ "$(cat "$TMP/net_parallel_status_$copy")" -ne 0 ]; then
+            reason="copy $copy: exit status $(cat "$TMP/net_parallel_status_$copy")"
+        elif ! cmp -s "$TMP/local_hamlet_out" "$TMP/net_parallel_out_$copy"; then
+            reason="copy $copy: stdout differs from the local run"
+        fi
+        if [ -n "$reason" ]; then
+            break
+        fi
+        copy=$((copy + 1))
+    done
+    record "net: $NET_PARALLEL_COPIES copies read the whole play at once" "$reason"
+
+    # Badly formed net: names.  With whinge, each prints a WARNING saying why,
+    # then the usual ERROR line, and gives error code 2.
+    REFUSED_PORT=$(free_port)
+    check "net: port is not a number"        2 "!." "^WARNING: Bad port notaport in net:127.0.0.1:notaport:x.txt (" net:127.0.0.1:notaport:x.txt whinge
+    check "net: port out of range"           2 "!." "^WARNING: Bad port 70000 in "                                    net:127.0.0.1:70000:x.txt whinge
+    check "net: no file name after the port" 2 "!." "^WARNING: No file name after the port in ${NET}\$"               "${NET}" whinge
+    check "net: empty file name"             2 "!." "^WARNING: No file name after the port in ${NET}:\$"              "${NET}:" whinge
+    check "net: nothing listening"           2 "!." "^WARNING: Failed to connect to 127.0.0.1:$REFUSED_PORT for "     "net:127.0.0.1:$REFUSED_PORT:x.txt" whinge
+    check "net: too few parts is a local name" 2 "!." "^WARNING: Failed to open file net:onlyip ("                    net:onlyip whinge
+    check "net: no whinge, no WARNING"       2 "!." "!WARNING"                                                        net:127.0.0.1:notaport:x.txt
+    check "net: no whinge still gives ERROR" 2 "!." "^ERROR: Failed to read script file net:127.0.0.1:notaport:x.txt\$" net:127.0.0.1:notaport:x.txt
+
+    # Missing remote files.  The server sends nothing back for a file it cannot
+    # open, so the client reads it as an empty file.  An empty script or
+    # configuration file is already an error.  An empty part file is not, so
+    # the play still runs, and whinge reports the character's missing lines.
+    check "net: missing remote script is empty"         2 "!." "^ERROR: Script file ${NET}:no_such_remote_script.txt is empty\$" "${NET}:no_such_remote_script.txt"
+    check "net: unsafe remote name is sent nothing"     2 "!." "^ERROR: Script file ${NET}:../secret.txt is empty\$"            "${NET}:../secret.txt"
+    check "net: missing remote config is empty"         2 "!." "^ERROR: Configuration file ${NET}:no_such_remote_config.txt cannot be empty\$" "$TMP/missing_remote_config_script.txt"
+    check "net: missing remote part file still recites" 0 "^\[Enter Polonius.\]\$" "!ERROR" "$TMP/missing_remote_part_script.txt"
+    if grep -q "^WARNING: Failed to open file no_such_remote_part.txt requested by " "$TMP/server_err"; then
+        record "net: server warns about the missing part file" ""
+    else
+        record "net: server warns about the missing part file" "no WARNING on the server's stderr"
+    fi
+
+    # A failed write still gives error code 3 when files come from the server.
+    check_closed "net: closed stdout while reciting a remote play" stdout 3 "!ERROR" "${NET}:remote_partial_hamlet_act_ii_script.txt"
+    check_closed "net: closed stderr with a whinge warning"        stderr 3 "!."     net:127.0.0.1:notaport:x.txt whinge
+
+    # The test client's "quit", then its wake-up connection, stops the server.
+    "$TEST_CLIENT_BIN" "$NET_ADDR" quit > /dev/null 2>&1
+    checks=0
+    while kill -0 "$SERVER_PID" 2> /dev/null && [ "$checks" -le "$WAIT_CHECKS" ]; do
+        checks=$((checks + 1))
+        sleep 0.1
+    done
+
+    if kill -0 "$SERVER_PID" 2> /dev/null; then
+        record "net: lab3testclient quit stops the server" "server still running"
+    else
+        wait "$SERVER_PID"
+        server_status=$?
+        SERVER_PID=""
+        if [ "$server_status" -ne 0 ]; then
+            record "net: lab3testclient quit stops the server" "server exit status $server_status"
+        else
+            record "net: lab3testclient quit stops the server" ""
+        fi
+    fi
+fi
 
 printf '\n%d passed, %d failed\n' "$PASSES" "$FAILURES"
 [ "$FAILURES" -eq 0 ]
