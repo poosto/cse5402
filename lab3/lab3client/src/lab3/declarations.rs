@@ -38,6 +38,13 @@ pub const BYTES_READ_AT_EOF: usize = 0;
 
 pub static WHINGE_MODE: AtomicBool = AtomicBool::new(false);
 
+// A file name that starts with this, as in net:IP:PORT:file_name, is read from a
+// server instead of from the local disk
+pub const NET_PREFIX: &str = "net";
+
+// Separates the parts of a net:IP:PORT:file_name name
+pub const NET_SEPARATOR: &str = ":";
+
 // Write a line to standard error, the same way eprintln! does, but with stderr locked.
 // If the write fails, turn the error into ERR_FAILED_TO_WRITE_OUTPUT.
 // The caller decides what to do with the Result, usually by adding ?.
@@ -127,22 +134,16 @@ impl<T> LockChecked<T> for Mutex<T> {
 // Given a file name, output to a vector of Strings where each String is a trimmed line in that file.
 // Return an error code if this operation fails, otherwise an empty Ok.
 pub fn grab_trimmed_file_lines(file_name: &str, file_lines: &mut Vec<String>) -> Result<(), u8> {
-    match File::open(file_name) {
-        Err(e) => {
-            if WHINGE_MODE.load(Ordering::SeqCst) {
-                write_error!("WARNING: Failed to open file {} ({})", file_name, e)?;
-            }
-
-            Err(ERR_FAILED_TO_GENERATE_SCRIPT)
-        }
-        Ok(file) => {
-            let mut buf = BufReader::new(file);
-            let mut file_line = String::new();
+    match get_buffered_reader(file_name) {
+        // get_buffered_reader already printed a warning saying why
+        Err(error_code) => Err(error_code),
+        Ok(mut reader) => {
+            let mut line = String::new();
 
             loop {
-                file_line.clear();
+                line.clear();
 
-                match buf.read_line(&mut file_line) {
+                match reader.read_line(&mut line) {
                     Err(e) => {
                         if WHINGE_MODE.load(Ordering::SeqCst) {
                             write_error!(
@@ -155,36 +156,63 @@ pub fn grab_trimmed_file_lines(file_name: &str, file_lines: &mut Vec<String>) ->
                         return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
                     }
                     Ok(BYTES_READ_AT_EOF) => return Ok(()),
-                    Ok(_) => file_lines.push(file_line.trim().to_string()),
+                    Ok(_) => file_lines.push(line.trim().to_string()),
                 }
             }
         }
     }
 }
 
+// Print a whinge warning saying why a file could not be opened, if whinge mode is on.
+// Return ERR_FAILED_TO_GENERATE_SCRIPT, or ERR_FAILED_TO_WRITE_OUTPUT if the warning
+// cannot be written, like the rest of the program does.
+fn open_failed(message: String) -> u8 {
+    if WHINGE_MODE.load(Ordering::SeqCst) && write_error!("WARNING: {message}").is_err() {
+        return ERR_FAILED_TO_WRITE_OUTPUT;
+    }
+
+    ERR_FAILED_TO_GENERATE_SCRIPT
+}
+
+// Open a file and return a buffered reader for it. A name of the form
+// net:IP:PORT:file_name asks the server at IP:PORT for file_name, and the reader reads
+// the server's reply. Any other name is a local file. The file name may itself contain
+// colons, so the parts after the port are joined back together. If the file cannot be
+// opened, print a whinge warning and return an error.
 pub fn get_buffered_reader(path: &str) -> Result<BufReader<Box<dyn Read>>, u8> {
-    match path.trim().split(":").collect::<Vec<_>>().as_slice() {
-        ["net", ip, port, path @ ..] => {
+    match path.split(NET_SEPARATOR).collect::<Vec<_>>().as_slice() {
+        [NET_PREFIX, ip, port, file_name_parts @ ..] => {
             let port = port
                 .parse::<u16>()
-                .map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+                .map_err(|e| open_failed(format!("Bad port {port} in {path} ({e})")))?;
 
-            let mut stream =
-                TcpStream::connect((*ip, port)).map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+            let file_name = file_name_parts.join(NET_SEPARATOR);
+            if file_name.is_empty() {
+                return Err(open_failed(format!(
+                    "No file name after the port in {path}"
+                )));
+            }
 
-            // Send the file over the stream, then EOF
-            let path = path.join(":");
+            let mut stream = TcpStream::connect((*ip, port)).map_err(|e| {
+                open_failed(format!("Failed to connect to {ip}:{port} for {path} ({e})"))
+            })?;
+
+            // Send the file name, then close our write side. The server's read_line then
+            // sees the end of the stream and knows the whole name has arrived.
             stream
-                .write_all(path.as_bytes())
-                .map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
-            stream
-                .shutdown(Shutdown::Write)
-                .map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+                .write_all(file_name.as_bytes())
+                .and_then(|_| stream.shutdown(Shutdown::Write))
+                .map_err(|e| {
+                    open_failed(format!(
+                        "Failed to send file name {file_name} to {ip}:{port} ({e})"
+                    ))
+                })?;
 
             Ok(BufReader::new(Box::new(stream)))
         }
         _ => {
-            let file = File::open(path).map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT)?;
+            let file = File::open(path)
+                .map_err(|e| open_failed(format!("Failed to open file {path} ({e})")))?;
             Ok(BufReader::new(Box::new(file)))
         }
     }
