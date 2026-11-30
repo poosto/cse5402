@@ -30,10 +30,6 @@ fragment configuration file is processed on its own thread, and each of
 those spawn a thread per part file. Additionally, files can be accessed
 both locally and from a remote server.
 
-TODO: Your own summary paragraph. How you approached Lab 3 compared to Lab 2,
-      and how you checked that the client still behaved like Lab 2 after each
-      step.
-
 This lab has three Cargo packages:
 
     lab3client      The Lab 2 program, extended. It reads a script file, the
@@ -310,15 +306,33 @@ matching is used to elegantly extract the `net:...` formatting rules.
 Insights, observations, and questions
 --------------------------------------------------------------------------------
 
-TODO: Your insights, observations, and questions (the spec asks for these).
-      Some topics from this lab you might use:
-      - Arc<Mutex<T>> and interior mutability, and how recite went from
-        &mut self to &self.
-      - Why Rust needs an extension trait to add lock_checked to Mutex.
-      - The default panic message splitting other threads' lines, and the
-        panic hook that fixed it.
-      - async and select! compared to the wake-up connection.
-      - Relaxed vs SeqCst for the two flags.
+ - Similar to how I felt about Studio 12, I think the multithreaded
+   design this lab uses is overly complex. It can become very difficult
+   to reason about your code when you have Arc<Mutex<T>> all over the place.
+   Deadlocks are very easy to accidentally cause as well. While Studio 12
+   had some more complex concurrency patterns, I believe the Lab 3 spec
+   could completely remove the need for mutexes by using scoped threads,
+   since the fork-join model ensures no data is being shared across threads.
+   However, I understand the purpose of this lab is to get comfortable with common
+   multithreading patterns.
+ - In that same vein, I think more structured concurrency would greatly benefit
+   the design of this lab. Particularly, async would be extremely useful on the
+   server side for processing events. You could select! on any event out of
+   a new connection request or a shut-down signal, and handle each outcome
+   accordingly in an easy-to-read manner. Also, this would scale much better
+   for hundreds or thousands of clients, since OS threads are limited and
+   expensive compared to async tasks.
+ - I find it very interesting that Rust opts to use 'fat pointers' for 
+   &dyn T: one pointer to the underlying data and one to the vtable. In C++,
+   any class with a virtual method gets a vtable pointer embedded in the object
+   itself. This lets C++ use thin pointers at the cost of every object storing
+   an extra pointer. I believe this is part of a fundamental shift in the CS world
+   going towards data-oriented design and being more conscious of memory usage,
+   since CPUs are scaling far better than memory is.
+ - Extension traits are extremely useful for adding functionality to existing
+   types. It also fits beautifully with software-design principles in general,
+   being able to extend a class without modifying its underlying implementation.
+   This is one of the many reasons Rust is becoming my favorite language to develop in! :)
 
 --------------------------------------------------------------------------------
 Extra Credit
@@ -1071,14 +1085,14 @@ cited in the Lab 2 ReadMe, with its transcripts.
 Division of work
 --------------------------------------------------------------------------------
 
-TODO: Check this list. Add, remove, or reword anything that is not right.
-
 I wrote the program: the threaded prepare steps in Play and SceneFragment, the
 Arc<Mutex<...>> changes and compare_players, the Server struct and its open
 and run methods, the server and test client main functions,
 get_buffered_reader, and the design decisions recorded in Section 1.
 
-Work Claude contributed, all of it reviewed and accepted by me:
+Everything Claude contributed below was designed, reviewed, and accepted
+by me. Claude helped speed up the implementation process and resolve syntax errors
+in an efficient manner.
 
 -   Setting up lab3client from the Lab 2 code, and replacing the hard coded 0
     and 1 values with named consts from the Lab 2 grading feedback [1].
