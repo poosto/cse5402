@@ -474,19 +474,19 @@ WARNING: Configuration line "Lonely" has 1 tokens, expected 2
 WARNING: Configuration line "Romeo romeo_fuzzed_Romeo_romeo_ii_2b.txt extra tokens here" has 5 tokens, expected 2
 WARNING: Configuration line "Nobody" has 1 tokens, expected 2
 WARNING: Skipping Laurence's line because its first token "2.5" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "-4" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "999999999999999999999999999999" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
 WARNING: Skipping Juliet's line "17" because it has only one token
 WARNING: Skipping Juliet's line because its first token "999999999999999999999999999999" does not represent a valid usize value
-WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "-4" does not represent a valid usize value
 WARNING: Skipping Romeo's line because its first token "999999999999999999999999999999" does not represent a valid usize value
-WARNING: Skipping Juliet's line because its first token "2.5" does not represent a valid usize value
-WARNING: Skipping Romeo's line "17" because it has only one token
 WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Juliet's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "999999999999999999999999999999" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Romeo's line "17" because it has only one token
 
 $ cd test_inputs && cargo run -q romeo_gaps_script.txt whinge 2>&1 > /dev/null   (stderr only)
 ----------------------------------------------------------------
@@ -630,7 +630,7 @@ PANIC: Unable to read config: 2
 Error: 2
 (exit status 2)
 
-$ cd test_inputs && cargo run -q net:127.0.0.1:50665:macbeth_script.txt      (remote script, local config and parts)
+$ cd test_inputs && cargo run -q net:127.0.0.1:53201:macbeth_script.txt      (remote script, local config and parts)
 ----------------------------------------------------------------
 Macbeth ACT II Scene I Court of Macbeth's castle by William Shakespeare
 
@@ -685,33 +685,33 @@ ERROR: Failed to read script file net:127.0.0.1:notaport:x.txt
 Error: 2
 (exit status 2)
 
-$ cargo run -q net:127.0.0.1:50665 whinge
+$ cargo run -q net:127.0.0.1:53201 whinge
 ----------------------------------------------------------------
-WARNING: No file name after the port in net:127.0.0.1:50665
-ERROR: Failed to read script file net:127.0.0.1:50665
+WARNING: No file name after the port in net:127.0.0.1:53201
+ERROR: Failed to read script file net:127.0.0.1:53201
 Error: 2
 (exit status 2)
 
-$ cargo run -q net:127.0.0.1:50665:no_such_script.txt      (the server sends nothing back)
+$ cargo run -q net:127.0.0.1:53201:no_such_script.txt      (the server sends nothing back)
 ----------------------------------------------------------------
-ERROR: Script file net:127.0.0.1:50665:no_such_script.txt is empty
+ERROR: Script file net:127.0.0.1:53201:no_such_script.txt is empty
 Error: 2
 (exit status 2)
 
-$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:50665 macbeth_ii_1_config.txt
+$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:53201 macbeth_ii_1_config.txt
 ----------------------------------------------------------------
 Banquo Banquo.txt
 Fleance Fleance.txt
 Macbeth Macbeth.txt
 Servant Servant.txt
 
-$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:50665 quit
+$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:53201 quit
 ----------------------------------------------------------------
 
-$ lab3server 127.0.0.1:50665      (its stdout and stderr from the runs above)
+$ lab3server 127.0.0.1:53201      (its stdout and stderr from the runs above)
 ----------------------------------------------------------------
-../../lab3server/target/debug/lab3server running on 127.0.0.1:50665
-WARNING: Failed to open file no_such_script.txt requested by 127.0.0.1:51648 (No such file or directory (os error 2))
+../../lab3server/target/debug/lab3server running on 127.0.0.1:53201
+WARNING: Failed to open file no_such_script.txt requested by 127.0.0.1:41946 (No such file or directory (os error 2))
 
 $ sh run_tests.sh
 ----------------------------------------------------------------
@@ -798,7 +798,7 @@ PASS  closed stderr: failed ERROR message wins over 2
 PASS  closed stderr: whinge while preparing stops before recite
 PASS  closed stderr: whinge while reciting stops recite
 
-PASS  network group: server started on 127.0.0.1:53855
+PASS  network group: server started on 127.0.0.1:36277
 PASS  net: script, configs and parts all remote
 PASS  net: all remote with whinge, same warnings
 PASS  net: remote script, local configs and parts
