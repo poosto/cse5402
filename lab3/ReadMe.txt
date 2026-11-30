@@ -361,29 +361,29 @@ thread gets its own clone of the Sender, and sends its WARNING text instead of
 writing to stderr itself. The logger takes each message off the channel and
 prints it as one line. Its loop ends once every Sender is dropped.
 
-Before, every connection thread that had a warning took the stderr lock and held it during the write
-system call. When many clients failed at once, those threads waited in line for
-the lock, and each one stalled before it could finish its connection. Now, a
-connection thread only puts the message on the channel and moves on. Since std's mpsc channel is built on a lock-free queue, a send is a
-short queue operation that never waits for a write to finish. The logger is
-the only connection-side thread that takes the stderr lock, so it never has to
-wait for another connection thread. Lines also cannot interleave, since one
-thread prints them all. The main thread still writes its rare accept failure
-directly, so that a failed write there can still be returned as error code 3.
+Before, every connection thread that had a warning took the stderr lock and held
+it during the write system call. When many clients failed at once, those threads
+waited in line for the lock, and each one stalled before it could finish its
+connection. Now, a connection thread only puts the message on the channel and
+moves on. Since std's mpsc channel is built on a lock-free queue, a send is a
+short queue operation that never waits for a write to finish. The logger is the
+only connection-side thread that takes the stderr lock, so it never has to wait
+for another connection thread. Lines also cannot interleave, since one thread
+prints them all. The main thread still writes its rare accept failure directly,
+so that a failed write there can still be returned as error code 3.
 
-While implementing this, I also thought about using the same MPSC design
-for the panic hook. However, this hook has strict lifetime rules and it cannot capture local variables.
-To reach a channel, the Sender would have to live in a global static. 
-However since Sender is Send but !Sync, it would need a static Mutex around it,
-which reintroduces a lock to the system.
-A panic while that Mutex is held would poison it,
-and the next panic could not be reported. The logger could also have exited or
-panicked already, and then the message would be lost. main would also have to
-join the logger before exiting, or the last panic messages could be dropped.
-A panic message is the one message that must never be lost. The client's
-threads are all joined before recite, so the client gains little from a
-channel. Writing directly under the stderr lock in the hook is simpler, and it
-cannot lose a message.
+While implementing this, I also thought about using the same MPSC design for the
+panic hook. However, panic::set_hook only accepts a closure that is 'static,
+Send, and Sync, so the hook can only own values that are Sync. Since Sender is
+Send but !Sync in Rust 1.71, it would need a Mutex around it, which reintroduces
+a lock to the system. A panic while that Mutex is held would poison it, and the
+next panic could not be reported. The logger could also have exited or panicked
+already, and then the message would be lost. main would also have to join the
+logger before exiting, or the last panic messages could be dropped. A panic
+message is the one message that must never be lost. The client's threads are all
+joined before recite, so the client gains little from a channel. Writing
+directly under the stderr lock in the hook is simpler, and it cannot lose a
+message.
 
 The server's unit tests check the channel directly. The test keeps the
 Receiver in place of the logger, and checks that a missing file sends exactly
