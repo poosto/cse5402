@@ -1,0 +1,4 @@
+Nobody no_such_part.txt
+Directory a_directory
+Binary binary.txt
+Alpha alpha_a.txt

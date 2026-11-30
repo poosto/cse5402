@@ -1,0 +1,4 @@
+[scene] Many Bad Configuration Files
+no_such_config_a.txt
+cast_a_config.txt
+no_such_config_b.txt

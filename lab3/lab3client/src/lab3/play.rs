@@ -7,6 +7,7 @@ use super::declarations::*;
 use super::scene_fragment::SceneFragment;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 // Index of the first scene fragment in the play
 const FIRST_FRAGMENT_IDX: usize = 0;
@@ -33,9 +34,11 @@ impl Play {
 
     // Build a scene fragment for each configuration file in the script config.
     // A [scene] entry gives its title to the next fragment only. Later fragments in the same
-    // scene get an empty title. Return an error if any fragment fails to prepare.
+    // scene get an empty title. Each fragment is prepared on its own thread.
+    // Return an error if any fragment fails to prepare.
     fn process_config(&mut self, script_config: &ScriptConfig) -> Result<(), u8> {
         let mut title = String::new();
+        let mut handles = Vec::<JoinHandle<_>>::new();
 
         for (is_new_scene, config_line_text) in script_config {
             if *is_new_scene {
@@ -44,16 +47,30 @@ impl Play {
                 let fragment = Arc::new(Mutex::new(SceneFragment::new(&title)));
                 title.clear();
 
-                let mut fragment_guard = fragment.lock_checked()?;
+                let owned_fragment = Arc::clone(&fragment);
+                let owned_config_line_text = config_line_text.clone();
 
-                match fragment_guard.prepare(config_line_text) {
-                    Err(_) => return Err(ERR_FAILED_TO_GENERATE_SCRIPT),
-                    Ok(()) => self.fragments.push(Arc::clone(&fragment)),
-                }
+                // Push before spawning, so fragments stay in script order
+                // no matter which thread finishes first
+                self.fragments.push(fragment);
+
+                handles.push(std::thread::spawn(move || {
+                    owned_fragment
+                        .lock()
+                        .expect("Lock can't be poisoned yet (first threads to spawn)")
+                        .prepare(&owned_config_line_text);
+                }));
             }
         }
 
-        Ok(())
+        // Join all handles and return an error if any of the threads panicked
+        let results = handles
+            .into_iter()
+            .map(|handle| handle.join().map_err(|_| ERR_FAILED_TO_GENERATE_SCRIPT))
+            .collect::<Vec<_>>();
+
+        // Once all handles are joined, return the first error, or Ok(()) if no errors
+        results.into_iter().collect::<Result<(), _>>()
     }
 
     // Add one script line to the script config. Blank lines are skipped. A [scene] line

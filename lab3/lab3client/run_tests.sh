@@ -9,8 +9,11 @@
 # error separately, so whinge output must reach stderr and never stdout.  Some
 # cases also compare standard output against an expected output file.  The
 # last group runs the program with stdout or stderr sent to a closed pipe, so
-# every write to that stream fails and must give error code 3.  Prints PASS or
-# FAIL for each case and exits non-zero if any case failed.
+# every write to that stream fails and must give error code 3.  The concurrency
+# group checks the threaded prepare steps: every failing thread reports its own
+# ERROR line, repeated runs give the same output, no stderr line is ever split
+# by another thread, and several copies of the program can run at once.  Prints
+# PASS or FAIL for each case and exits non-zero if any case failed.
 #
 # Usage: sh run_tests.sh      (from the lab3client package directory)
 
@@ -100,6 +103,158 @@ check_output() {
     elif ! diff "$ROOT/$expected" "$TMP/out" > "$TMP/diff"; then
         reason="stdout differs from $expected: $(head -4 "$TMP/diff" | tr '\n' ' ')"
     fi
+
+    record "$description" "$reason"
+}
+
+# Number of times each repeated concurrency case runs.  Thread timing changes
+# from run to run, so a bug that only shows up sometimes needs many tries.
+REPEAT_RUNS=30
+
+# Number of copies of the program the parallel case starts at the same time
+PARALLEL_COPIES=8
+
+# check_all_errors <description> <expected status> <script> <stderr pattern...>
+#
+# Run the script once.  The status must match, stdout must stay empty, and
+# every stderr pattern must appear.  Used when several threads fail at once,
+# so each one must still report its own error.
+check_all_errors() {
+    description=$1
+    expected_status=$2
+    script=$3
+    shift 3
+
+    run "$script"
+    reason=""
+
+    if [ "$STATUS" -ne "$expected_status" ]; then
+        reason="expected exit status $expected_status but saw $STATUS"
+    elif ! matches "$TMP/out" "!."; then
+        reason="expected nothing on stdout"
+    else
+        for pattern in "$@"; do
+            if ! matches "$TMP/err" "$pattern"; then
+                reason="stderr did not satisfy \"$pattern\""
+                break
+            fi
+        done
+    fi
+
+    record "$description" "$reason"
+}
+
+# whole_lines <file> - succeeds if every line of the file is one complete
+# message.  A line must be an ERROR, WARNING or Error line, or a complete
+# PANIC line from the program's panic hook.  If two threads write at the
+# same time and their text gets mixed, some line breaks this rule.
+whole_lines() {
+    ! grep -v -E \
+        -e "^(ERROR|WARNING): [^:]" \
+        -e "^Error: [0-9]+\$" \
+        -e "^PANIC: [^:]+(: .+)?\$" \
+        "$1" > /dev/null
+}
+
+# message_lines <file> - print the ERROR and WARNING lines of the file in
+# sorted order.  Threads may print them in any order, so runs are compared
+# as sorted sets of lines.
+message_lines() {
+    grep -E "^(ERROR|WARNING): " "$1" | sort
+}
+
+# check_repeated <description> <expected status> <arguments...>
+#
+# Run the program REPEAT_RUNS times.  Every run must give the same status, the
+# exact same stdout, and the same set of ERROR and WARNING lines as the first
+# run, and every stderr line must be whole.
+check_repeated() {
+    description=$1
+    expected_status=$2
+    shift 2
+
+    run "$@"
+    cp "$TMP/out" "$TMP/first_out"
+    message_lines "$TMP/err" > "$TMP/first_err"
+    reason=""
+    run_number=1
+
+    while [ "$run_number" -le "$REPEAT_RUNS" ]; do
+        if [ "$run_number" -gt 1 ]; then
+            run "$@"
+        fi
+
+        message_lines "$TMP/err" > "$TMP/this_err"
+
+        if [ "$STATUS" -ne "$expected_status" ]; then
+            reason="run $run_number: expected exit status $expected_status but saw $STATUS"
+        elif ! cmp -s "$TMP/first_out" "$TMP/out"; then
+            reason="run $run_number: stdout differs from the first run"
+        elif ! cmp -s "$TMP/first_err" "$TMP/this_err"; then
+            reason="run $run_number: ERROR and WARNING lines differ from the first run"
+        elif ! whole_lines "$TMP/err"; then
+            reason="run $run_number: a stderr line was split by another thread: $(grep -v -E "^(ERROR|WARNING|Error|PANIC)" "$TMP/err" | head -1)"
+        fi
+
+        if [ -n "$reason" ]; then
+            break
+        fi
+
+        run_number=$((run_number + 1))
+    done
+
+    record "$description" "$reason"
+}
+
+# prepare_before_recite <file> - succeeds if every WARNING from preparing
+# comes before every WARNING from reciting.  All prepare threads are joined
+# before recite starts, so recite warnings (missing or duplicated lines) can
+# never come first.
+prepare_before_recite() {
+    awk '
+        /^WARNING: Lines? [0-9].* (is|are) (missing|duplicated)$/ {
+            if (first_recite == 0) first_recite = NR
+            next
+        }
+        /^WARNING: / { last_prepare = NR }
+        END { exit (first_recite != 0 && last_prepare > first_recite) }
+    ' "$1"
+}
+
+# check_parallel <description> <expected output file> <arguments...>
+#
+# Start PARALLEL_COPIES copies of the program at the same time in $DIR.  Each
+# copy must succeed, and its stdout must match the expected file exactly.
+check_parallel() {
+    description=$1
+    expected=$2
+    shift 2
+
+    copy=1
+    while [ "$copy" -le "$PARALLEL_COPIES" ]; do
+        (cd "$DIR" && "$BIN" "$@" > "$TMP/parallel_out_$copy" 2> /dev/null
+         echo $? > "$TMP/parallel_status_$copy") &
+        copy=$((copy + 1))
+    done
+    wait
+
+    reason=""
+    copy=1
+    while [ "$copy" -le "$PARALLEL_COPIES" ]; do
+        copy_status=$(cat "$TMP/parallel_status_$copy")
+
+        if [ "$copy_status" -ne 0 ]; then
+            reason="copy $copy: expected exit status 0 but saw $copy_status"
+        elif ! cmp -s "$ROOT/$expected" "$TMP/parallel_out_$copy"; then
+            reason="copy $copy: stdout differs from $expected"
+        fi
+
+        if [ -n "$reason" ]; then
+            break
+        fi
+
+        copy=$((copy + 1))
+    done
 
     record "$description" "$reason"
 }
@@ -263,6 +418,39 @@ check "malformed-only configuration is quiet"  2 "!." "!WARNING" junk_config_scr
 check "missing part file"                       2 "!." "^ERROR: Failed to read part file no_such_part.txt" missing_part_script.txt
 check "part file is a directory"                2 "!." "^ERROR: Failed to read part file a_directory" dir_part_script.txt
 check "part file is not UTF-8"                  2 "!." "^ERROR: Failed to read part file binary.txt" binary_part_script.txt
+
+# Concurrency: each configuration file and each part file is prepared on its
+# own thread.  Every thread starts before any is joined, so when several files
+# are bad, each one prints its own ERROR line, not just the first.
+check_all_errors "every bad part file reports an ERROR" 2 many_bad_parts_script.txt \
+    "^ERROR: Failed to read part file no_such_part.txt for character Nobody$" \
+    "^ERROR: Failed to read part file a_directory for character Directory$" \
+    "^ERROR: Failed to read part file binary.txt for character Binary$"
+check_all_errors "every bad configuration file reports an ERROR" 2 many_bad_configs_script.txt \
+    "^ERROR: Failed to read configuration file no_such_config_a.txt$" \
+    "^ERROR: Failed to read configuration file no_such_config_b.txt$"
+check_all_errors "bad configuration and bad part file both report" 2 mixed_failures_script.txt \
+    "^ERROR: Failed to read configuration file no_such_config_c.txt$" \
+    "^ERROR: Failed to read part file no_such_part.txt for character Nobody$"
+
+# Repeated runs: thread timing changes, but the output must not.
+check_repeated "repeated whinge runs give the same output" 0 concurrent_whinge_script.txt whinge
+check_repeated "repeated quiet runs give the same output"  0 concurrent_whinge_script.txt
+check_repeated "repeated bad part file runs give the same errors" 2 many_bad_parts_script.txt
+check_repeated "repeated mixed failure runs give the same errors" 2 mixed_failures_script.txt
+
+run concurrent_whinge_script.txt whinge
+if prepare_before_recite "$TMP/err"; then
+    record "prepare warnings all come before recite warnings" ""
+else
+    record "prepare warnings all come before recite warnings" "a recite warning came before a prepare warning"
+fi
+
+# Several copies of the program at once, as separate processes.
+check_parallel "parallel copies: recurring script" test_inputs/expected_recurring.txt recurring_script.txt
+DIR=$ROOT
+check_parallel "parallel copies: Hamlet script" test_inputs/expected_hamlet.txt partial_hamlet_act_ii_script.txt
+DIR=$ROOT/test_inputs
 
 # Output that cannot be written: a failed write to stdout or stderr is error
 # code 3.  A run that never writes to the closed stream is not affected.

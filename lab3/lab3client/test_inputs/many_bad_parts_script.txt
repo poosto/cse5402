@@ -1,0 +1,2 @@
+[scene] Many Bad Part Files
+many_bad_parts_config.txt

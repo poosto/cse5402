@@ -9,6 +9,7 @@ use std::cmp;
 use std::collections::HashSet;
 use std::io;
 use std::sync::{atomic::Ordering, Arc, Mutex};
+use std::thread::JoinHandle;
 
 const LINE_IDX_CHARACTER_NAME: usize = 0;
 const LINE_IDX_CHARACTER_FILE: usize = 1;
@@ -47,26 +48,41 @@ impl SceneFragment {
     }
 
     // Make a player for each character in the play config, read its part file, and sort
-    // the players. Return an error if any part file cannot be read.
-    fn process_config(&mut self, play_config: &PlayConfig) -> Result<(), u8> {
+    // the players.
+    fn process_config(&mut self, play_config: &PlayConfig) {
+        let mut handles = Vec::<JoinHandle<()>>::new();
+
         for (character_name, character_file_name) in play_config {
             let player = Arc::new(Mutex::new(Player::new(character_name)));
 
-            if player.lock_checked()?.prepare(character_file_name).is_err() {
-                write_error!(
-                    "ERROR: Failed to read part file {} for character {}",
-                    character_file_name,
-                    character_name
-                )?;
-                return Err(ERR_FAILED_TO_GENERATE_SCRIPT);
-            }
+            // Owned versions for the thread
+            let owned_player = Arc::clone(&player);
+            let owned_file_name = character_file_name.clone();
 
+            // Push before spawning the thread rather than in the thread itself
+            // Otherwise, ties are non-deterministic (should be based on who was added first)
             self.players.push(player);
+
+            handles.push(std::thread::spawn(move || {
+                owned_player
+                    .lock()
+                    .expect("Lock can't be poisoned yet (first threads to spawn)")
+                    .prepare(&owned_file_name);
+            }));
         }
 
-        self.players.sort_by(compare_players);
+        // Join all handles first, THEN try to unwrap the result
+        // If any thread panics, this ensures all threads are joined beforehand.
+        let results = handles
+            .into_iter()
+            .map(|handle| handle.join())
+            .collect::<Vec<_>>();
 
-        Ok(())
+        results
+            .into_iter()
+            .for_each(|res| res.expect("Thread panicked"));
+
+        self.players.sort_by(compare_players);
     }
 
     // Add one configuration line to the play config. The first two tokens are the character
@@ -145,11 +161,16 @@ impl SceneFragment {
     }
 
     // Read the configuration file and set up all of the fragment's players.
-    // Return an error if any step fails.
-    pub fn prepare(&mut self, config_file: &str) -> Result<(), u8> {
+    // Panic if the configuration file cannot be read or any player fails to prepare,
+    // so the thread that joins this one gets an error.
+    pub fn prepare(&mut self, config_file: &str) {
         let mut config = PlayConfig::new();
-        Self::read_config(config_file, &mut config)?;
-        self.process_config(&config)
+
+        if let Err(e) = Self::read_config(config_file, &mut config) {
+            panic!("Unable to read config: {e}");
+        }
+
+        self.process_config(&config);
     }
 
     // Print every player's lines in line number order. In whinge mode, warn about

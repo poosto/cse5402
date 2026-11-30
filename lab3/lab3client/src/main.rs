@@ -6,7 +6,7 @@
 pub mod lab3;
 
 use lab3::{declarations::*, play::Play, return_wrapper::ReturnWrapper};
-use std::{env, sync::atomic::Ordering};
+use std::{env, panic, sync::atomic::Ordering};
 
 // The text a user supplies as the optional third argument to turn on complaints
 // about problems the program handles rather than failing on.
@@ -16,6 +16,9 @@ const WHINGE_ARG: &str = "whinge";
 // argument vector, so the usage message falls back to this rather than indexing
 // a position that may not exist.
 const FALLBACK_PROGRAM_NAME: &str = "lab3client";
+
+// Printed by the panic hook if a panic carries a message that is not text.
+const UNKNOWN_PANIC_MESSAGE: &str = "unknown panic";
 
 // Print how to run the program. Return an error if the message cannot be written.
 fn usage(program_name: &str) -> Result<(), u8> {
@@ -74,7 +77,32 @@ fn run() -> Result<(), u8> {
     Ok(())
 }
 
+// Replace Rust's default panic message with one PANIC line written under the stderr lock.
+// The default message is written in pieces without the lock, so when several threads
+// panic at once it can split another thread's ERROR line in half. This mimics our write_error!
+// and write_message! macros that hold the lock.
+fn install_panic_hook() {
+    panic::set_hook(Box::new(|info: &panic::PanicInfo<'_>| {
+        // The message passed to panic! is stored as the payload. panic!("text") stores
+        // a &str, and panic! with format arguments stores a String.
+        let payload = info.payload();
+
+        // Try downcasting to &str first, and if that fails, downcast to String
+        // This should never fail because our panic payloads are only &str or String
+        let message = payload
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+            .unwrap_or(UNKNOWN_PANIC_MESSAGE);
+
+        // A panic hook cannot report an error, and the thread is already panicking,
+        // so the result of the write is ignored.
+        let _ = write_error!("PANIC: {}", message);
+    }));
+}
+
 // Run the program and turn its result into the exit code through ReturnWrapper.
 fn main() -> ReturnWrapper {
+    install_panic_hook();
     ReturnWrapper::new(run())
 }

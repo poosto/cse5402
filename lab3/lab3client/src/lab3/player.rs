@@ -32,23 +32,39 @@ impl Player {
         }
     }
 
+    // Print an ERROR line saying this player's part file could not be read.
+    fn report_failed_part_file(&self, part_file_name: &str) {
+        // The caller panics right after this, so the joining thread still sees the
+        // failure even if this write fails. That is why the result is ignored.
+        let _ = write_error!(
+            "ERROR: Failed to read part file {} for character {}",
+            part_file_name,
+            self.name
+        );
+    }
+
     // Read the player's part file, add each valid line, and sort the lines by line number.
-    // Return an error if the file cannot be read or a warning cannot be written.
-    pub fn prepare(&mut self, part_file_name: &str) -> Result<(), u8> {
+    // Panic if the file cannot be read or a warning cannot be written, so the thread that
+    // joins this one gets an error.
+    pub fn prepare(&mut self, part_file_name: &str) {
         let mut lines = Vec::new();
 
-        grab_trimmed_file_lines(part_file_name, &mut lines)?;
+        if let Err(e) = grab_trimmed_file_lines(part_file_name, &mut lines) {
+            self.report_failed_part_file(part_file_name);
+            panic!("Unable to grab trimmed lines: {e}");
+        }
 
         for line in lines {
-            self.add_script_line(&line)?;
+            if let Err(e) = self.add_script_line(&line) {
+                self.report_failed_part_file(part_file_name);
+                panic!("Unable to add script line: {e}");
+            }
         }
 
         // Only sort by line number so if two lines have the same number,
         // their original order is preserved rather than breaking the tie with a
         // lexicographical sort on the line content.
         self.lines.sort_by_key(|&(line_number, _)| line_number);
-
-        Ok(())
     }
 
     // Add one line from the part file. The first token is the line number and the rest is
