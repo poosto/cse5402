@@ -82,3 +82,24 @@ macro_rules! write_message {
 // Let other modules use write_error! and write_message! through a normal use statement.
 pub(crate) use write_error;
 pub(crate) use write_message;
+
+// Adds or_server_error to io::Result, so every step of talking to the server
+// reports a failure the same way. Rust cannot add a method to std's Result
+// directly, so it comes from this trait.
+pub trait OrServerError<T> {
+    // Return the value if there is one. Otherwise print an ERROR line made of the
+    // description and the io error, and return ERR_FAILED_TO_REACH_SERVER.
+    fn or_server_error<F: FnOnce() -> String>(self, describe: F) -> Result<T, u8>;
+}
+
+impl<T> OrServerError<T> for std::io::Result<T> {
+    // The description is only built if there is an error, so the success path does
+    // no formatting. If the ERROR line cannot be written, return
+    // ERR_FAILED_TO_WRITE_OUTPUT instead, like the rest of the program does.
+    fn or_server_error<F: FnOnce() -> String>(self, describe: F) -> Result<T, u8> {
+        self.map_err(|e| match write_error!("ERROR: {} ({e})", describe()) {
+            Ok(()) => ERR_FAILED_TO_REACH_SERVER,
+            Err(code) => code,
+        })
+    }
+}

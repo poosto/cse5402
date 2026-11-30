@@ -382,6 +382,118 @@ Which else should free have wrought.
 [Exit Banquo.]
 [Exit Servant.]
 
+$ cd test_inputs && cargo run -q romeo_script.txt      (a third play, new for Lab 3)
+----------------------------------------------------------------
+Romeo and Juliet ACT II Scene II Capulet's orchard by William Shakespeare
+
+[Enter Romeo.]
+
+Romeo.
+He jests at scars that never felt a wound.
+But, soft! what light through yonder window breaks?
+It is the east, and Juliet is the sun.
+Arise, fair sun, and kill the envious moon,
+Who is already sick and pale with grief,
+That thou her maid art far more fair than she:
+Be not her maid, since she is envious;
+Her vestal livery is but sick and green
+And none but fools do wear it; cast it off.
+It is my lady, O, it is my love!
+O, that she knew she were!
+[Enter Juliet.]
+
+Juliet.
+Ay me!
+
+Romeo.
+She speaks:
+O, speak again, bright angel! for thou art
+As glorious to this night, being o'er my head
+As is a winged messenger of heaven.
+
+Juliet.
+O Romeo, Romeo! wherefore art thou Romeo?
+Deny thy father and refuse thy name;
+Or, if thou wilt not, be but sworn my love,
+And I'll no longer be a Capulet.
+
+Romeo.
+Shall I hear more, or shall I speak at this?
+
+Juliet.
+'Tis but thy name that is my enemy;
+Thou art thyself, though not a Montague.
+What's Montague? it is nor hand, nor foot,
+Nor arm, nor face, nor any other part
+Belonging to a man. O, be some other name!
+What's in a name? that which we call a rose
+By any other name would smell as sweet;
+So Romeo would, were he not Romeo call'd,
+Retain that dear perfection which he owes
+Without that title. Romeo, doff thy name,
+And for that name which is no part of thee
+Take all myself.
+
+Romeo.
+I take thee at thy word:
+Call me but love, and I'll be new baptized;
+Henceforth I never will be Romeo.
+
+[Exit Juliet.]
+
+Romeo and Juliet ACT II Scene III Friar Laurence's cell by William Shakespeare
+
+[Enter Laurence.]
+
+Laurence.
+The grey-eyed morn smiles on the frowning night,
+Chequering the eastern clouds with streaks of light,
+And flecked darkness like a drunkard reels
+From forth day's path and Titan's fiery wheels.
+
+Romeo.
+Good morrow, father.
+
+Laurence.
+Benedicite!
+What early tongue so sweet saluteth me?
+Young son, it argues a distemper'd head
+So soon to bid good morrow to thy bed.
+
+Romeo.
+That last is true; the sweeter rest was mine.
+
+[Exit Romeo.]
+[Exit Laurence.]
+
+$ cd test_inputs && cargo run -q romeo_fuzzed_script.txt whinge 2>&1 > /dev/null   (stderr only, stdout matches romeo_script.txt)
+----------------------------------------------------------------
+WARNING: Skipping script line "[scene]" because its [scene] directive has no scene title
+WARNING: Ignoring extra tokens "trailing tokens" after configuration file romeo_fuzzed_romeo_ii_2b_config.txt in script line "romeo_fuzzed_romeo_ii_2b_config.txt trailing tokens"
+WARNING: Configuration line "Lonely" has 1 tokens, expected 2
+WARNING: Configuration line "Romeo romeo_fuzzed_Romeo_romeo_ii_2b.txt extra tokens here" has 5 tokens, expected 2
+WARNING: Configuration line "Nobody" has 1 tokens, expected 2
+WARNING: Skipping Laurence's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "-4" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "999999999999999999999999999999" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Juliet's line "17" because it has only one token
+WARNING: Skipping Juliet's line because its first token "999999999999999999999999999999" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "notanumber" does not represent a valid usize value
+WARNING: Skipping Romeo's line because its first token "999999999999999999999999999999" does not represent a valid usize value
+WARNING: Skipping Juliet's line because its first token "2.5" does not represent a valid usize value
+WARNING: Skipping Romeo's line "17" because it has only one token
+WARNING: Skipping Romeo's line because its first token "2.5" does not represent a valid usize value
+
+$ cd test_inputs && cargo run -q romeo_gaps_script.txt whinge 2>&1 > /dev/null   (stderr only)
+----------------------------------------------------------------
+WARNING: Lines 6 to 8 are missing
+WARNING: Line 13 is missing
+WARNING: Line 2 is missing
+
 $ cd test_inputs && cargo run -q fuzz_script.txt whinge
 ----------------------------------------------------------------
 WARNING: Configuration line "Lonely" has 1 tokens, expected 2
@@ -518,7 +630,7 @@ PANIC: Unable to read config: 2
 Error: 2
 (exit status 2)
 
-$ cd test_inputs && cargo run -q net:127.0.0.1:41025:macbeth_script.txt      (remote script, local config and parts)
+$ cd test_inputs && cargo run -q net:127.0.0.1:50665:macbeth_script.txt      (remote script, local config and parts)
 ----------------------------------------------------------------
 Macbeth ACT II Scene I Court of Macbeth's castle by William Shakespeare
 
@@ -573,33 +685,33 @@ ERROR: Failed to read script file net:127.0.0.1:notaport:x.txt
 Error: 2
 (exit status 2)
 
-$ cargo run -q net:127.0.0.1:41025 whinge
+$ cargo run -q net:127.0.0.1:50665 whinge
 ----------------------------------------------------------------
-WARNING: No file name after the port in net:127.0.0.1:41025
-ERROR: Failed to read script file net:127.0.0.1:41025
+WARNING: No file name after the port in net:127.0.0.1:50665
+ERROR: Failed to read script file net:127.0.0.1:50665
 Error: 2
 (exit status 2)
 
-$ cargo run -q net:127.0.0.1:41025:no_such_script.txt      (the server sends nothing back)
+$ cargo run -q net:127.0.0.1:50665:no_such_script.txt      (the server sends nothing back)
 ----------------------------------------------------------------
-ERROR: Script file net:127.0.0.1:41025:no_such_script.txt is empty
+ERROR: Script file net:127.0.0.1:50665:no_such_script.txt is empty
 Error: 2
 (exit status 2)
 
-$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:41025 macbeth_ii_1_config.txt
+$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:50665 macbeth_ii_1_config.txt
 ----------------------------------------------------------------
 Banquo Banquo.txt
 Fleance Fleance.txt
 Macbeth Macbeth.txt
 Servant Servant.txt
 
-$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:41025 quit
+$ ../lab3testclient/target/debug/lab3testclient 127.0.0.1:50665 quit
 ----------------------------------------------------------------
 
-$ lab3server 127.0.0.1:41025      (its stdout and stderr from the runs above)
+$ lab3server 127.0.0.1:50665      (its stdout and stderr from the runs above)
 ----------------------------------------------------------------
-../../lab3server/target/debug/lab3server running on 127.0.0.1:41025
-WARNING: Failed to open file no_such_script.txt requested by 127.0.0.1:34030 (No such file or directory (os error 2))
+../../lab3server/target/debug/lab3server running on 127.0.0.1:50665
+WARNING: Failed to open file no_such_script.txt requested by 127.0.0.1:51648 (No such file or directory (os error 2))
 
 $ sh run_tests.sh
 ----------------------------------------------------------------
@@ -621,6 +733,19 @@ PASS  tied line numbers whinge as duplicates
 PASS  Macbeth: lines out of order are sorted
 PASS  Macbeth: silent character enters
 PASS  Macbeth: silent character never speaks
+PASS  Romeo and Juliet: three fragments over two scenes
+PASS  Romeo and Juliet: clean files are quiet with whinge
+PASS  fuzzed Romeo and Juliet recites the clean play
+PASS  fuzzed Romeo and Juliet with whinge, same stdout
+PASS  fuzzed Romeo and Juliet is quiet without whinge
+PASS  fuzzed Romeo and Juliet whinges once per bad line
+PASS  fuzzed Romeo and Juliet: negative line number
+PASS  fuzzed Romeo and Juliet: extra tokens kept
+PASS  repeated fuzzed Romeo and Juliet runs give the same output
+PASS  Romeo and Juliet with lines removed
+PASS  removed lines whinge as one range
+PASS  a removed single line whinges
+PASS  a removed line in the second scene whinges
 PASS  blank lines, tabs and extra spaces
 PASS  CRLF script and configuration
 PASS  carriage returns are trimmed
@@ -673,13 +798,15 @@ PASS  closed stderr: failed ERROR message wins over 2
 PASS  closed stderr: whinge while preparing stops before recite
 PASS  closed stderr: whinge while reciting stops recite
 
-PASS  network group: server started on 127.0.0.1:36287
+PASS  network group: server started on 127.0.0.1:53855
 PASS  net: script, configs and parts all remote
 PASS  net: all remote with whinge, same warnings
 PASS  net: remote script, local configs and parts
 PASS  net: local script, one remote config
 PASS  net: file name containing a colon
 PASS  net: second play, all remote
+PASS  net: Romeo and Juliet, all remote
+PASS  net: fuzzed Romeo and Juliet script is remote
 PASS  net: 8 copies read the whole play at once
 PASS  net: port is not a number
 PASS  net: port out of range
@@ -698,8 +825,8 @@ PASS  net: closed stdout while reciting a remote play
 PASS  net: closed stderr with a whinge warning
 PASS  net: lab3testclient quit stops the server
 
-91 passed, 0 failed
+106 passed, 0 failed
 
 $ python3 fuzz_test.py target/debug/lab3client 2000
 ----------------------------------------------------------------
-2058/2058 cases passed (58 fixed, 2000 random, seed 5402)
+2064/2064 cases passed (64 fixed, 2000 random, seed 5402)

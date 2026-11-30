@@ -21,16 +21,6 @@ const DEFAULT_PROGRAM_NAME: &str = "lab3testclient";
 // has time to set its quit flag before it accepts again.
 const SLEEP_DURATION_SEC: u64 = 1;
 
-// Print an ERROR line saying why talking to the server failed, and return
-// ERR_FAILED_TO_REACH_SERVER. If the ERROR line cannot be written, return
-// ERR_FAILED_TO_WRITE_OUTPUT instead, like the rest of the program does.
-fn server_error(message: String) -> u8 {
-    match write_error!("ERROR: {message}") {
-        Ok(()) => ERR_FAILED_TO_REACH_SERVER,
-        Err(code) => code,
-    }
-}
-
 // Check the command line, then send the token to the server and print the reply.
 // If the command line is wrong, print the usage message and return an error.
 // If talking to the server fails, print an ERROR line and return an error.
@@ -51,24 +41,23 @@ fn run() -> Result<(), u8> {
     let token = &args[ARGS_IDX_TOKEN];
 
     let mut stream = TcpStream::connect(server_address)
-        .map_err(|e| server_error(format!("Failed to connect to {server_address} ({e})")))?;
+        .or_server_error(|| format!("Failed to connect to {server_address}"))?;
 
     // Send token
     stream
         .write_all(token.as_bytes())
-        .map_err(|e| server_error(format!("Failed to send token to {server_address} ({e})")))?;
+        .or_server_error(|| format!("Failed to send token to {server_address}"))?;
 
     // Shutdown write stream to send EOF to server's reader
     stream
         .shutdown(Shutdown::Write)
-        .map_err(|e| server_error(format!("Failed to send token to {server_address} ({e})")))?;
+        .or_server_error(|| format!("Failed to send token to {server_address}"))?;
 
     // Read response from server
     let reader = BufReader::new(stream);
     for line in reader.lines() {
-        let line = line.map_err(|e| {
-            server_error(format!("Failed to read reply from {server_address} ({e})"))
-        })?;
+        let line =
+            line.or_server_error(|| format!("Failed to read reply from {server_address}"))?;
         write_message!("{line}")?;
     }
 
@@ -78,11 +67,8 @@ fn run() -> Result<(), u8> {
         let duration = Duration::from_secs(SLEEP_DURATION_SEC);
         std::thread::sleep(duration);
 
-        TcpStream::connect(server_address).map_err(|e| {
-            server_error(format!(
-                "Failed to wake up the server at {server_address} ({e})"
-            ))
-        })?;
+        TcpStream::connect(server_address)
+            .or_server_error(|| format!("Failed to wake up the server at {server_address}"))?;
     }
 
     Ok(())

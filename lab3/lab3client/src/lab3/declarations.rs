@@ -174,6 +174,24 @@ fn open_failed(message: String) -> u8 {
     ERR_FAILED_TO_GENERATE_SCRIPT
 }
 
+// Adds or_open_failed to Result, so every step of opening a file reports a failure
+// the same way. Rust cannot add a method to std's Result directly, so it comes from
+// this trait. It works for any error that can be printed, such as the io::Error from
+// a connect and the ParseIntError from a bad port.
+pub trait OrOpenFailed<T> {
+    // Return the value if there is one. Otherwise print a whinge warning made of the
+    // description and the error, and return ERR_FAILED_TO_GENERATE_SCRIPT.
+    fn or_open_failed<F: FnOnce() -> String>(self, describe: F) -> Result<T, u8>;
+}
+
+impl<T, E: std::fmt::Display> OrOpenFailed<T> for Result<T, E> {
+    // The description is only built if there is an error, so the success path does
+    // no formatting. open_failed decides whether to print and which code to return.
+    fn or_open_failed<F: FnOnce() -> String>(self, describe: F) -> Result<T, u8> {
+        self.map_err(|e| open_failed(format!("{} ({e})", describe())))
+    }
+}
+
 // Open a file and return a buffered reader for it. A name of the form
 // net:IP:PORT:file_name asks the server at IP:PORT for file_name, and the reader reads
 // the server's reply. Any other name is a local file. The file name may itself contain
@@ -184,7 +202,7 @@ pub fn get_buffered_reader(path: &str) -> Result<BufReader<Box<dyn Read>>, u8> {
         [NET_PREFIX, ip, port, file_name_parts @ ..] => {
             let port = port
                 .parse::<u16>()
-                .map_err(|e| open_failed(format!("Bad port {port} in {path} ({e})")))?;
+                .or_open_failed(|| format!("Bad port {port} in {path}"))?;
 
             let file_name = file_name_parts.join(NET_SEPARATOR);
             if file_name.is_empty() {
@@ -193,26 +211,22 @@ pub fn get_buffered_reader(path: &str) -> Result<BufReader<Box<dyn Read>>, u8> {
                 )));
             }
 
-            let mut stream = TcpStream::connect((*ip, port)).map_err(|e| {
-                open_failed(format!("Failed to connect to {ip}:{port} for {path} ({e})"))
-            })?;
+            let mut stream = TcpStream::connect((*ip, port))
+                .or_open_failed(|| format!("Failed to connect to {ip}:{port} for {path}"))?;
 
             // Send the file name, then close our write side. The server's read_line then
             // sees the end of the stream and knows the whole name has arrived.
             stream
                 .write_all(file_name.as_bytes())
                 .and_then(|_| stream.shutdown(Shutdown::Write))
-                .map_err(|e| {
-                    open_failed(format!(
-                        "Failed to send file name {file_name} to {ip}:{port} ({e})"
-                    ))
+                .or_open_failed(|| {
+                    format!("Failed to send file name {file_name} to {ip}:{port}")
                 })?;
 
             Ok(BufReader::new(Box::new(stream)))
         }
         _ => {
-            let file = File::open(path)
-                .map_err(|e| open_failed(format!("Failed to open file {path} ({e})")))?;
+            let file = File::open(path).or_open_failed(|| format!("Failed to open file {path}"))?;
             Ok(BufReader::new(Box::new(file)))
         }
     }

@@ -6,7 +6,7 @@
 use super::declarations::{write_error, write_error_unchecked, ERR_FAILED_TO_OPEN_SERVER};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 // A token containing any of these could name a file outside the current directory,
@@ -82,18 +82,15 @@ impl Server {
                         break;
                     }
 
-                    // Answer the connection on its own thread, then close it. Nothing
-                    // joins this thread, so it reports its own errors as warnings.
+                    // Answer the connection on its own thread. The stream is moved into
+                    // the thread and dropped when the thread ends, which closes the
+                    // connection, so the client sees the end of the file it asked for,
+                    // or sees that nothing is coming. Nothing joins this thread, so it
+                    // reports its own errors as warnings.
                     std::thread::spawn(move || {
                         if let Err(e) = Self::serve_connection(&stream, addr) {
                             write_error_unchecked!("WARNING: Connection from {addr} failed ({e})");
                         }
-
-                        // Close both directions, so the client sees the end of the file
-                        // it asked for, or sees that nothing is coming. This can fail if
-                        // the client already closed the connection, and then there is
-                        // nothing left to close, so the result is ignored.
-                        let _ = stream.shutdown(Shutdown::Both);
                     });
                 }
             }
@@ -164,6 +161,7 @@ impl Server {
 mod tests {
     use super::*;
     use std::fs;
+    use std::net::Shutdown;
     use std::thread;
 
     // Port 0 asks the operating system for any free port, so tests never clash

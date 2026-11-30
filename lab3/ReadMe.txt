@@ -75,7 +75,8 @@ Control flow in lab3server:
     3. An empty token, a token that holds "/", "\", "..", or "$", or a file
        that cannot be opened is reported with a WARNING, and nothing is sent
        back. An empty file also gets a WARNING. Otherwise the whole file is
-       sent. The thread then shuts down both sides of the connection.
+       sent. When the thread ends, the stream is dropped, which closes the
+       connection.
     4. "quit" sets the CANCEL_FLAG static AtomicBool. The accept loop checks the
        flag after each accept, so the next connection (the wake-up connection)
        ends the loop, and the server exits with code 0.
@@ -188,171 +189,104 @@ lab3testclient
 Design decisions
 --------------------------------------------------------------------------------
 
-The notes under each TODO below are an outline of what to cover.
-
-TODO: Step 1. The Lab 2 code moved into lab3client/src/lab3. Hard coded 0 and 1
+      The Lab 2 code moved into lab3client/src/lab3. Hard coded 0 and 1
       values from Lab 2 are now named consts (FIRST_FRAGMENT_IDX,
       NEIGHBOR_FRAGMENT_OFFSET, FIRST_LINE_IDX, LINE_IDX_STEP,
       NEIGHBOR_LINE_OFFSET), based on the Lab 2 grading feedback.
 
-TODO: Step 2. The write_error! and write_message! macros.
-      - Both wrap writeln! on a locked stream, as step 2 asks. write_error!
-        writes to stderr and write_message! writes to stdout.
-      - Each one turns a failed write into the new error code 3,
-        ERR_FAILED_TO_WRITE_OUTPUT. The ? stays at each call site so the early
-        return is easy to see.
-      - Why a macro: it keeps the write and the error handling in one place
-        instead of repeating them at every call. A function would not work as
-        well because format strings need a macro.
-      - Each macro has two forms. One takes a lock the caller already holds, so
-        several lines can be kept together while other threads wait. The other
-        takes the lock itself for just one line. The lock form checks the lock's
-        type, so a stdout lock cannot be passed to write_error! by mistake.
-      - Explain the choice that a failed write returns 3 even if another error
-        (code 2) was already being reported. Also explain the same choice in
-        ReturnWrapper::report.
-      - Explain where the lock is held across more than one line (for example
-        Player::speak printing the name and then the line) and why.
-      - write_error_unchecked! calls write_error! and ignores the result. It
-        replaces the "let _ = write_error!(...)" pattern. It is only used where
-        a failed write cannot be reported anywhere: the client's panic hook,
-        Player::report_failed_part_file (the thread panics right after), and
-        the server's connection threads (nothing joins them). Everywhere else,
-        write_error! with ? is still used, so a failed write gives error code 3.
-        Explain why a named macro is better than a bare "let _ =": it makes the
-        choice to ignore the error easy to see and easy to search for.
+To hedge against the future evolution of this codebase interleaving prints,
+the println! and eprintln! macros were replaced with writeln! in order to hold
+a lock for longer than a single print statement. This new behavior was wrapped
+in two new macros: write_message! for printing and write_error! for errors.
+A macro was used instead of a function to allow format strings to be passed in.
+The pattern matching nature of macro_rules! made it easy to define these macros
+in terms of writeln!. Additionally, macros have "overloading" in the sense that
+they can handle different parameter structures. This is not true of regular functions,
+as Rust does not support function overloading. Because of this ability,
+the macros can be designed to take a lock as a parameter, or in the simple case,
+create the lock within the scope of the macro itself. Player::speak is a
+non-trivial case where the lock is held for multiple lines to decrease the overhead
+of constantly acquiring and releasing the StdoutLock, but it is not needed for correctness.
+Since writeln! can fail, if write_error! fails when trying to return an error,
+error code 3 will override the previous error code. This is the same for
+ReturnWrapper::report. In most cases, writes shouldn't fail as long
+as the standard output stream is available, so this is a safe convention.
+Lastly, write_error_unchecked! was added as a wrapper around write_error!
+where the error (if any) is ignored. This is for cases where the error cannot
+be handled, such as right before a panic or on the server's connection threads
+that are never joined.
 
-TODO: Step 3. Play holds Arc<Mutex<SceneFragment>>.
-      - The LockChecked extension trait in declarations.rs adds lock_checked
-        to Mutex. It locks and turns a poisoned lock into error code 4, so
-        each call site is one line ending in ? instead of lock plus map_err.
-      - Explain why it is a trait: Rust cannot add a method to std's Mutex
-        directly. It works on Arc<Mutex<T>> too because of auto-deref.
-      - The spec says to match the lock result with ref or mut patterns.
-        lock_checked still returns a Result, so it can be matched. Most call
-        sites use ? because the error is just passed up.
-      - The compare function in step 4 must return Ordering::Equal when a
-        lock fails, so it uses plain lock instead of lock_checked.
+To have ergonomic error-handling with the new Arc<Mutex<T>> wrappers added
+in Lab 3, the LockChecked extension trait was created in declarations.rs.
+It adds a lock_checked method to Mutex that maps a poisoned mutex to
+error code 4, so call sites can use ? instead of manually writing lock +
+map_err. This made higher-level logic much more ergonomic. It takes advantage
+of Rust's trait system to extend existing types, making sure to abide
+by the orphan rules. This would not be as straightforward in a language like C++.
+The compare_players method uses regular lock() because Ordering::Equal must be
+returned if either lock is poisoned.
 
-TODO: Step 4. SceneFragment holds Arc<Mutex<Player>>, and the custom compare
-      function used with sort_by.
-      - compare_players calls Player::cmp, not Player::partial_cmp as the spec
-        says. Player implements Ord, and its partial_cmp is just Some(cmp), so
-        it never returns None. Using cmp skips a None case that cannot happen.
-        If either lock fails, it still returns Ordering::Equal as the spec says.
-      - Play::recite and SceneFragment::recite now take &self, not &mut self.
-        Before, reciting changed each player's line index, so it needed &mut.
-        Now each player sits in a Mutex, and Mutex::lock only needs &self.
-        The guard it returns gives &mut access to the player. This is called
-        interior mutability. The Mutex checks at run time that only one
-        thread changes a player at a time, so the borrow checker no longer
-        has to check it with &mut. Only the guard variable needs to be mut.
+Because Players and SceneFragments use Arc<Mutex<T>>s now, their recite
+methods do not need to take &mut self. They can take &self instead, since
+Mutex provides interior mutability. This is true of any method that needed
+to mutate the underlying objects in the Vec that were previously not wrapped in
+an Arc<Mutex<T>>.
 
-TODO: Steps 5 and 6. Running SceneFragment::prepare and Player::prepare on
-      threads, joining them, and turning errors into panics.
-      - Play::process_config spawns one thread per configuration file, and
-        SceneFragment::process_config spawns one thread per part file. Each
-        thread gets its own Arc clone and its own copy of the file name,
-        because a spawned thread cannot borrow from the function that made it.
-      - Each fragment or player is pushed into its vector before its thread is
-        spawned. So fragments stay in script order, and players tied on their
-        first line keep config file order, no matter which thread ends first.
-      - Every thread is joined before any result is checked. Results are
-        collected into a Vec first, because iterators are lazy. Checking each
-        join as it happens would stop at the first failure and leave the rest
-        of the threads running.
-      - Play turns a join error into error code 2, as if prepare had returned
-        it. SceneFragment uses expect on each join, as the spec says to unwrap,
-        so a failed player thread panics its fragment thread too.
-      - Player::prepare and SceneFragment::prepare now panic instead of
-        returning an error. They no longer return a Result. Player::prepare
-        prints its own ERROR line before it panics, because the caller can no
-        longer do it after unwrap.
-      - Behavior change from Lab 2: Lab 2 stopped at the first bad file. Now
-        every thread starts before any join, so each bad file prints its own
-        ERROR line, and these lines can come in any order.
-      - The spec asks for panic!, but a thread could also just return its
-        Result, and join would hand it back. Mention this as an alternative.
-      - Panic hook: main installs a hook with panic::set_hook. It prints the
-        panic message as one PANIC line using write_error!, under the stderr
-        lock. Rust's default panic message is written in pieces without the
-        lock. When several threads panicked at once, it split other threads'
-        ERROR lines in half. The concurrency tests found this.
-      - The hook gets the message by downcasting the payload to &str, then to
-        String. PanicInfo::message is not stable in Rust 1.71.
-      - Editor note: newer rust-analyzer shows a false E0308 error on set_hook,
-        and marks PanicInfo as deprecated (renamed PanicHookInfo in Rust 1.81).
-        The code builds with no warnings on Rust 1.71.
-      - WHINGE_MODE uses Ordering::Relaxed for every load and store. main
-        stores it once, before any thread is spawned. thread::spawn makes sure
-        a new thread sees everything written before the spawn. So every thread
-        sees the right value, and a stronger ordering like SeqCst would add
-        nothing. No other data depends on the flag. It was SeqCst before. It
-        was changed to Relaxed to match the server.
+Arc::clone is used to clone players and scene fragments so each worker
+thread owns all the data it operates on. This is done via move closures.
+Fragments are pushed into the vector *before* their thread is spawned, 
+so ordering is deterministic. If elements were pushed after the threads completed, 
+ties would effectively become random (since they are handled with a FIFO policy).
+All threads are joined before checking the results. If a single iterator chain
+joined the threads and checked for errors, it would bail out on the first error
+since iterators are lazily composed. The worker threads panic to return
+their errors to the join call site. Previously, Lab 2 stopped at the first
+bad file, but in this multithreaded implementation, the presence of a bad
+file is only known after joining all results. So, each bad file results
+in its own error statement.
 
-TODO: Steps 7 to 12. The lab3server and lab3testclient design.
-      - Server keeps the listener as Option<TcpListener>, so a server that is
-        not open yet has no listener. open prints why a bind failed (for
-        example the port is in use) and leaves the server as it was.
-      - Nothing joins a connection thread, so each thread reports its own
-        errors as WARNING lines with write_error_unchecked!. One bad
-        connection never stops the server.
-      - The token is one line, read with read_line and trimmed. So a client can
-        end it with a newline, or just close its write side. Only the first
-        line is used.
-      - Unsafe tokens holding "/", "\", "..", or "$" are rejected before
-        anything is opened. Most of the unsafe names in the tests name a real
-        file, so a server that did not check would send it.
-      - Each thread calls shutdown(Shutdown::Both) when it is done, so the
-        client sees the end of the file, or sees that nothing is coming.
-      - An empty file gets a WARNING, since the client cannot tell it apart
-        from a missing file.
-      - After each accept, run checks CANCEL_FLAG again, so the wake-up
-        connection after "quit" ends the loop instead of being served.
-      - A better design would use async and select! on both accept and a
-        shutdown signal, so no wake-up connection is needed, and the server
-        could wait for running connections before it exits. It needs a crate
-        like Tokio, which the lab machines do not have. Plain std threads can
-        only block on one thing at a time.
-      - The test client shuts down its write side after the token instead of
-        sending a newline. That works with a server that reads one line and
-        with one that reads to the end. It prints an ERROR line with the reason
-        before each error code 2, like the server does.
-      - CANCEL_FLAG also uses Ordering::Relaxed. It is the only shared value in
-        the server, and no other data is guarded by it. Relaxed still makes sure
-        the "quit" store is seen by the accept loop soon. The wake-up connection
-        only needs the flag to be seen eventually, and the test client waits
-        one second before it connects.
+One interesting issue I ran into was the default panic! implementation
+interleaving its output with other threads that panic at the same time.
+This is because the default implementation does *not* require a lock on
+stderr, and uses raw write() calls. This is thread-safe but *not* atomic,
+since the kernel does not guarantee all data is written at once (partial writes)
+The panic! implementation is reasonable, though, since acquiring the lock could deadlock the
+thread if it was already holding said lock. However, for the sake of correctness,
+a custom panic hook was installed that uses write_error_unchecked! to
+print without interleaved lines.
 
-TODO: Steps 13 and 14. get_buffered_reader and reading files from net:
-      addresses.
-      - Where it lives: the spec says to add get_buffered_reader to
-        script_gen.rs. That file was removed in Lab 2, when the Lab 2 spec
-        moved grab_trimmed_file_lines to declarations.rs. So get_buffered_reader
-        is in declarations.rs, next to the function that uses it.
-      - It takes &str, not &String as the spec says, to match
-        grab_trimmed_file_lines. &str accepts more callers, and Clippy warns
-        about &String parameters.
-      - It returns BufReader<Box<dyn Read>>. A local file and a TcpStream are
-        different types, and Box<dyn Read> can hold either one. So
-        grab_trimmed_file_lines reads both with the same loop.
-      - The name is split on ":" with a slice pattern [NET_PREFIX, ip, port,
-        file_name_parts @ ..]. The parts after the port are joined back, so a
-        file name may contain a colon. Anything else is a local file name.
-      - Each failure (bad port, no file name, failed connect or send, failed
-        open) prints a whinge WARNING with the reason, then returns error code
-        2. The callers still print their usual ERROR line.
-      - It sends the file name and then shuts down its write side, the same way
-        the test client does.
-      - A missing remote file looks the same as an empty one. The server cannot
-        send an error back. It just closes the connection, so the client reads
-        zero lines. An empty remote file is not an error, so the client treats
-        a reply with no bytes as an empty file. A missing remote script or
-        configuration file still fails, since those are already errors when
-        empty. A missing remote part file gives a character with no lines, and
-        the play still runs. With whinge on, the client warns about the missing
-        lines. The server prints a WARNING for both a missing file and an empty
-        file, so the cause can be found there.
+WHINGE_MODE was changed to use Ordering::Relaxed for all stores and loads,
+since it is not acting as a synchronization primitive for reads/writes
+(versus something like an SPSC). Ordering::SeqCst was adding unnecessary
+overhead, although in the grand scheme of this program it is negligible.
+CANCEL_FLAG also uses relaxed ordering, since again, it isn't acting
+as a synchronization primitive.
+
+Initially, the server explicitly shut down both the read and write
+channels of its clients' stream. This is not needed, because RAII
+handles the cleanup when the thread completes. However, on the client side,
+explicit shutdowns are required, since Shutdown::Write sends an EOF to the
+server to indicate the end of a line. Otherwise, the server would wait
+until EOF or \n, neither of which will be received (which would deadlock
+if the client was also waiting for the server's response).
+
+To the client, an empty file and a missing file give the same response
+(an empty, closed stream). This is because the protocol only supports a
+raw file content response rather than any sort of status indicator. One option
+would be to extend the protocol to send a Result-like response. In this case,
+though, they are both treated as a silent character, which is allowed
+by the spec.
+
+The OrServerError and the OrOpenFailed extension traits mirror LockChecked
+as an ergonomic way to handle errors with minimal boilerplate.
+
+Lastly, to handle the two different BufReader cases at runtime (a File or a TcpStream),
+polymorphism is achieved via Box<dyn Read>. A Box must be used because
+dyn Read is an unsized type (and BufReader requires R to be sized),
+and a &dyn Read presents lifetime issues: the object must be created in the function body, 
+so returning a raw reference to it would be a dangling reference. Slice pattern
+matching is used to elegantly extract the `net:...` formatting rules.
+
 --------------------------------------------------------------------------------
 Insights, observations, and questions
 --------------------------------------------------------------------------------
@@ -921,8 +855,7 @@ PASS  test client: quit stops the server
 68 passed, 0 failed
 
 [meek@iht32-1503.sif lab3]$ cd lab3client/ && sh run_tests.sh
-   Compiling lab3client v0.1.0 (/home/compute/meek/git-cse5402/lab3/lab3client)
-    Finished dev [unoptimized + debuginfo] target(s) in 4.12s
+    Finished dev [unoptimized + debuginfo] target(s) in 0.04s
 PASS  build has no warnings
 PASS  unit tests pass
 
@@ -940,6 +873,19 @@ PASS  tied line numbers whinge as duplicates
 PASS  Macbeth: lines out of order are sorted
 PASS  Macbeth: silent character enters
 PASS  Macbeth: silent character never speaks
+PASS  Romeo and Juliet: three fragments over two scenes
+PASS  Romeo and Juliet: clean files are quiet with whinge
+PASS  fuzzed Romeo and Juliet recites the clean play
+PASS  fuzzed Romeo and Juliet with whinge, same stdout
+PASS  fuzzed Romeo and Juliet is quiet without whinge
+PASS  fuzzed Romeo and Juliet whinges once per bad line
+PASS  fuzzed Romeo and Juliet: negative line number
+PASS  fuzzed Romeo and Juliet: extra tokens kept
+PASS  repeated fuzzed Romeo and Juliet runs give the same output
+PASS  Romeo and Juliet with lines removed
+PASS  removed lines whinge as one range
+PASS  a removed single line whinges
+PASS  a removed line in the second scene whinges
 PASS  blank lines, tabs and extra spaces
 PASS  CRLF script and configuration
 PASS  carriage returns are trimmed
@@ -992,13 +938,15 @@ PASS  closed stderr: failed ERROR message wins over 2
 PASS  closed stderr: whinge while preparing stops before recite
 PASS  closed stderr: whinge while reciting stops recite
 
-PASS  network group: server started on 127.0.0.1:43199
+PASS  network group: server started on 127.0.0.1:35011
 PASS  net: script, configs and parts all remote
 PASS  net: all remote with whinge, same warnings
 PASS  net: remote script, local configs and parts
 PASS  net: local script, one remote config
 PASS  net: file name containing a colon
 PASS  net: second play, all remote
+PASS  net: Romeo and Juliet, all remote
+PASS  net: fuzzed Romeo and Juliet script is remote
 PASS  net: 8 copies read the whole play at once
 PASS  net: port is not a number
 PASS  net: port out of range
@@ -1017,13 +965,13 @@ PASS  net: closed stdout while reciting a remote play
 PASS  net: closed stderr with a whinge warning
 PASS  net: lab3testclient quit stops the server
 
-
-91 passed, 0 failed
+106 passed, 0 failed
 
 lab3client/test_output.txt contains captured output from gen_output.sh, run on
 the CEC Linux Lab machines. It shows the provided Hamlet script, its whinge
 output on stderr alone, the recurring cast script, the Macbeth script, the
-fuzzed script with and without whinge mode, several whinge cases, and one
+fuzzed script with and without whinge mode, the new Romeo and Juliet play
+with the stderr of its fuzzed and gaps versions, several whinge cases, and one
 failure of each kind with its exit code. It also shows a remote Macbeth script
 read from a live lab3server, bad net: names, a missing remote script,
 lab3testclient asking for a file and then sending "quit", and the server's own
@@ -1129,14 +1077,16 @@ Work Claude contributed, all of it reviewed and accepted by me:
 -   The panic hook that prints each panic as one locked PANIC line [2].
 -   The lab3server package setup for step 7, and the lab3testclient package
     setup and command line check [2], [3].
--   In the server: the WARNING lines and shutdown at the end of each
-    connection thread, the write_error_unchecked! macro, the comments and
-    usage message in main, and the empty file WARNING [2], [3].
--   In the test client: the server_error helper that prints an ERROR line with
-    the reason, comments, and a variable rename [3].
+-   In the server: the WARNING lines in each connection thread, removing the
+    explicit shutdown so RAII closes the stream (at my direction), the
+    write_error_unchecked! macro, the comments and usage message in main, and
+    the empty file WARNING [2], [3].
+-   In the test client: printing an ERROR line with the reason for each
+    failure, then the OrServerError extension trait for it at my direction,
+    comments, and a variable rename [3].
 -   In get_buffered_reader: the NET_PREFIX and NET_SEPARATOR consts, the
-    open_failed helper and its whinge warnings, the empty file name check, and
-    comments [3].
+    open_failed helper and its whinge warnings, then the OrOpenFailed extension
+    trait for it at my direction, the empty file name check, and comments [3].
 -   Changing the client's atomic orderings from SeqCst to Relaxed, at my
     direction [3].
 -   The tests: the closed pipe and concurrency tests and the net: group in
