@@ -6,6 +6,10 @@
 // Error code 1: CLI input is malformed
 pub const ERR_BADLY_FORMED_COMMAND_LINE: u8 = 1;
 
+// Error code 2: The server could not start listening on the given address.
+// For example, the address is malformed or the port is already in use.
+pub const ERR_FAILED_TO_OPEN_SERVER: u8 = 2;
+
 // Error code 3: Writing to standard output or standard error failed.
 // For example, the output was piped to a program that already closed.
 pub const ERR_FAILED_TO_WRITE_OUTPUT: u8 = 3;
