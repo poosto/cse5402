@@ -3,6 +3,13 @@
 // Define utility constants and macros that are used by more than one module of the server.
 // These are copied from the client's declarations.rs, keeping only what the server needs.
 
+// The command line must have exactly 2 arguments: the program name and the listening address
+pub const CMD_LINE_ARG_COUNT: usize = 2;
+
+// Where each argument is in the command line
+pub const ARGS_IDX_PROGRAM_NAME: usize = 0;
+pub const ARGS_IDX_LISTEN_ADDR: usize = 1;
+
 // Error code 1: CLI input is malformed
 pub const ERR_BADLY_FORMED_COMMAND_LINE: u8 = 1;
 
